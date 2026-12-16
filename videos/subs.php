@@ -10,19 +10,25 @@ if (!$v || !$s) {
     http_response_code(404);
     exit;
 }
-$cache = DATA_DIR . '/subs/' . sha1($s['path'] . '|' . $v['modified']) . '.vtt';
+// Browsers want WebVTT; the Roku takes the .srt itself (?fmt=srt).
+$srt = ($_GET['fmt'] ?? '') === 'srt' && ext_of($s['path']) === 'srt';
+$cache = DATA_DIR . '/subs/' . sha1($s['path'] . '|' . $v['modified']) . ($srt ? '.srt' : '.vtt');
 if (!is_file($cache)) {
     try {
-        $vtt = srt_to_vtt(make_source()->download($s['path'], 4 * 1024 * 1024));
+        $raw = make_source()->download($s['path'], 4 * 1024 * 1024);
     } catch (Throwable $e) {
         http_response_code(502);
         exit;
     }
+    if (!mb_check_encoding($raw, 'UTF-8')) {
+        $raw = mb_convert_encoding($raw, 'UTF-8', 'Windows-1252');
+    }
+    $out = $srt ? $raw : srt_to_vtt($raw);
     @mkdir(dirname($cache), 0755, true);
-    @file_put_contents($cache, $vtt);
+    @file_put_contents($cache, $out);
 } else {
-    $vtt = (string) file_get_contents($cache);
+    $out = (string) file_get_contents($cache);
 }
-header('Content-Type: text/vtt; charset=utf-8');
+header('Content-Type: ' . ($srt ? 'application/x-subrip' : 'text/vtt') . '; charset=utf-8');
 header('Cache-Control: private, max-age=86400');
-echo $vtt;
+echo $out;

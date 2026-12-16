@@ -47,10 +47,11 @@ if ($action === 'catalogue') {
                         'name'    => $v['name'],
                         'group'   => $v['group'],
                         'episode' => $v['episode'],
-                        'subtitles' => array_map(
-                            fn($i) => $base . '/subs.php?' . http_build_query(['v' => $v['id'], 'i' => $i, 'key' => $key]),
-                            array_keys($v['subs'])
-                        ),
+                        // .srt files only: the Roku reads sideloaded .srt but not WebVTT.
+                        'subtitles' => array_values(array_map(
+                            fn($i) => $base . '/subs.php?' . http_build_query(['v' => $v['id'], 'i' => $i, 'fmt' => 'srt', 'key' => $key]),
+                            array_keys(array_filter($v['subs'], fn($s) => ext_of($s['path']) === 'srt'))
+                        )),
                     ];
                 }
             }

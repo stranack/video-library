@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- One request to the site's api.php, run off the render thread. -->
+<component name="ApiTask" extends="Task">
+  <interface>
+    <!-- { url, method ("GET" or "POST"), form (assocarray, for POST), key } -->
+    <field id="request" type="assocarray" />
+    <!-- { code, data (parsed JSON or invalid), error } -->
+    <field id="response" type="assocarray" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/ApiTask.brs" />
+</component>

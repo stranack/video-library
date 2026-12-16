@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The whole channel: sign-in, the shelves, a show's episodes, and the player. -->
+<component name="MainScene" extends="Scene">
+  <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+  <children>
+    <Rectangle id="bg" width="1920" height="1080" color="0x131817ff" />
+    <Label id="heading" translation="[96,48]" width="1200" font="font:LargeBoldSystemFont" color="0xe6ebe9ff" text="Video Library" />
+    <Label id="hint" translation="[1100,62]" width="724" horizAlign="right" font="font:SmallSystemFont" color="0x9ba7a4ff" text="Press * for options" />
+    <Label id="status" translation="[96,480]" width="1728" horizAlign="center" wrap="true" font="font:MediumSystemFont" color="0xe6ebe9ff" text="Loading..." />
+
+    <RowList
+      id="rows"
+      visible="false"
+      translation="[96,140]"
+      itemComponentName="PosterItem"
+      numRows="2"
+      itemSize="[1728,450]"
+      itemSpacing="[0,20]"
+      rowItemSize="[[220,380]]"
+      rowItemSpacing="[[30,0]]"
+      showRowLabel="[true]"
+      rowLabelOffset="[[0,16]]"
+      rowLabelColor="0x74c4abff"
+      rowFocusAnimationStyle="floatingFocus" />
+
+    <Group id="episodes" visible="false">
+      <Poster id="epPoster" translation="[96,150]" width="400" height="600" loadDisplayMode="scaleToFit" />
+      <Label id="epTitle" translation="[560,150]" width="1260" font="font:LargeBoldSystemFont" color="0xe6ebe9ff" />
+      <LabelList
+        id="epList"
+        translation="[560,240]"
+        itemSize="[1260,64]"
+        numRows="12"
+        vertFocusAnimationStyle="floatingFocus"
+        color="0xe6ebe9ff"
+        focusedColor="0x131817ff" />
+    </Group>
+
+    <Video id="video" width="1920" height="1080" visible="false" />
+  </children>
+</component>

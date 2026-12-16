@@ -12,3 +12,4 @@ videos/posters/*
 # Python
 __pycache__/
 *.pyc
+roku/video-library-roku.zip

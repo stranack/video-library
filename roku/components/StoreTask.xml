@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Saves settings and watch positions to this Roku's registry. -->
+<component name="StoreTask" extends="Task">
+  <interface>
+    <!-- { name, value } ; value "" deletes -->
+    <field id="save" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/StoreTask.brs" />
+</component>

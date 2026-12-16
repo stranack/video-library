@@ -135,7 +135,7 @@ If you can't use cron, set a random `cron_key` in `config.php` and point a web c
 
 ## The Roku channel
 
-The channel signs in with the site's address and the family password, then uses `api.php`:
+The `roku/` folder holds a private Roku channel; [roku/README.md](roku/README.md) explains how to install it. The channel signs in with the site's address and the family password, then uses `api.php`:
 
 | Request | Answer |
 |---|---|
@@ -143,7 +143,7 @@ The channel signs in with the site's address and the family password, then uses 
 | `GET api.php?action=catalogue` | sections, titles (with poster addresses) and their playable videos |
 | `GET api.php?action=stream&v=VIDEO_ID` | `{"url": "...", "expires_in": seconds}` |
 
-Send the key as an `X-Video-Key` header (or `key=` in the address). Only videos that are already .mp4 (or another playable type) are listed, since the Roku can't play the rest either.
+Send the key as an `X-Video-Key` header (or `key=` in the address). Subtitle addresses in the catalogue serve the original `.srt`, which is what Roku reads. Only videos that are already .mp4 (or another playable type) are listed, since the Roku can't play the rest either.
 
 ## Other sources
 
