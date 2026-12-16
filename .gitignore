@@ -1,0 +1,14 @@
+# Your settings: holds the passwords and the Dropbox app secret
+videos/app/config.php
+
+# Created by the sync on the server
+videos/data/*
+!videos/data/.htaccess
+videos/posters/*
+!videos/posters/.htaccess
+
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc

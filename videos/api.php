@@ -1,0 +1,92 @@
+<?php
+/*
+ * A small JSON interface for the Roku channel (or any other player).
+ *
+ *   POST api.php?action=login      password=...   → {"key": "..."}
+ *   GET  api.php?action=catalogue  (key)          → sections, titles and playable videos
+ *   GET  api.php?action=stream&v=ID (key)         → {"url": "..."} to play, valid for hours
+ *
+ * The key goes in an X-Video-Key header or a key=... parameter. It is made
+ * from the family password, so changing the password signs the Roku out too.
+ */
+declare(strict_types=1);
+require __DIR__ . '/app/bootstrap.php';
+
+$action = (string) ($_GET['action'] ?? '');
+
+if ($action === 'login') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        json_out(['error' => 'Use POST.'], 405);
+    }
+    $typed = (string) ($_POST['password'] ?? '');
+    if (family_password_usable() && hash_equals((string) cfg('family_password'), $typed)) {
+        json_out(['key' => family_token(), 'site' => (string) cfg('site_title')]);
+    }
+    failed_attempt_pause();
+    json_out(['error' => 'That password isn’t right.'], 403);
+}
+
+require_family_api();
+$lib = Library::open();
+if (!$lib) {
+    json_out(['error' => 'The library hasn’t been loaded yet.'], 503);
+}
+
+if ($action === 'catalogue') {
+    $base = site_base_url();
+    $key = family_token();
+    $out = ['site' => (string) cfg('site_title'), 'updated' => $lib->data['built'] ?? null, 'sections' => []];
+    foreach ($lib->sections() as $skey => $sec) {
+        $titles = [];
+        foreach ($lib->titlesIn($skey) as $t) {
+            $videos = [];
+            foreach ($lib->videosOf($t) as $v) {
+                if ($v['playable']) {
+                    $videos[] = [
+                        'id'      => $v['id'],
+                        'name'    => $v['name'],
+                        'group'   => $v['group'],
+                        'episode' => $v['episode'],
+                        'subtitles' => array_map(
+                            fn($i) => $base . '/subs.php?' . http_build_query(['v' => $v['id'], 'i' => $i, 'key' => $key]),
+                            array_keys($v['subs'])
+                        ),
+                    ];
+                }
+            }
+            if (!$videos) {
+                continue;
+            }
+            $poster = poster_url($t);
+            $titles[] = [
+                'id'     => $t['id'],
+                'name'   => $t['name'],
+                'year'   => $t['year'],
+                'added'  => $t['added'],
+                'poster' => $poster ? $base . '/' . $poster . '&key=' . rawurlencode($key) : null,
+                'videos' => $videos,
+            ];
+        }
+        $out['sections'][] = ['key' => (string) $skey, 'label' => $sec['label'], 'titles' => $titles];
+    }
+    json_out($out);
+}
+
+if ($action === 'stream') {
+    $v = $lib->video((string) ($_GET['v'] ?? ''));
+    if (!$v || !$v['playable']) {
+        json_out(['error' => 'No such video.'], 404);
+    }
+    try {
+        $link = stream_link($v, isset($_GET['fresh']));
+    } catch (Throwable $e) {
+        json_out(['error' => 'Dropbox didn’t give a link for this video.'], 502);
+    }
+    $url = $link['url'];
+    if (!preg_match('~^https?://~', $url)) {
+        $url = site_base_url() . '/' . $url . '&key=' . rawurlencode(family_token());
+    }
+    json_out(['url' => $url, 'expires_in' => max(0, $link['expires'] - time())]);
+}
+
+json_out(['error' => 'Unknown action.'], 400);

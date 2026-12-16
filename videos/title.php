@@ -1,0 +1,64 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/app/bootstrap.php';
+
+require_family();
+header('Cache-Control: private, no-cache');
+$lib = Library::open();
+if (!$lib) {
+    not_ready_page();
+    exit;
+}
+$t = $lib->title((string) ($_GET['t'] ?? ''));
+if (!$t) {
+    http_response_code(404);
+    page_top('Not found');
+    echo '<section class="empty"><h1>That video isn’t in the library any more</h1><p>It may have been moved or renamed in Dropbox. <a href="index.php">Back to the library</a></p></section>';
+    page_bottom();
+    exit;
+}
+$videos = $lib->videosOf($t);
+$playable = array_values(array_filter($videos, fn($v) => $v['playable']));
+$groups = [];
+foreach ($videos as $v) {
+    $groups[$v['group']][] = $v;
+}
+$bytes = array_sum(array_column($videos, 'size'));
+
+page_top($t['name'], ['active' => $t['section']]);
+?>
+  <article class="book title-page" data-title-page="<?= h($t['id']) ?>">
+    <div class="book-cover"><?= poster_html($t, true) ?></div>
+    <div class="book-main">
+      <p class="kicker"><a href="<?= h(link_to('section.php', ['s' => $t['section']])) ?>"><?= h(section_label($t['section'])) ?></a></p>
+      <h1 class="book-title"><?= h($t['name']) ?></h1>
+      <p class="book-series">
+        <?= count($videos) === 1 ? 'Single video' : count($videos) . ' videos' ?><?php if (count($groups) > 1): ?> in <?= count($groups) ?> groups<?php endif; ?>
+        · <?= h(nice_size($bytes)) ?> · added <?= h(nice_date($t['added']) ?? '') ?>
+      </p>
+
+      <div class="play-row">
+        <?php if ($playable): ?>
+        <a class="btn btn-play" href="<?= h(link_to('watch.php', ['v' => $playable[0]['id']])) ?>" data-play-next><?= play_icon() ?><span>Play<?= count($videos) > 1 ? ' from the start' : '' ?></span></a>
+        <?php else: ?>
+        <p class="note">This title hasn’t been converted for the web yet, so it can’t play here. Once the conversion script has made .mp4 copies, it will.</p>
+        <?php endif; ?>
+        <?php if (is_owner() && $t['folder']): ?>
+        <a class="btn btn-quiet" href="<?= h(dropbox_web_url($t['folder'])) ?>" target="_blank" rel="noopener">Open folder in Dropbox</a>
+        <?php endif; ?>
+      </div>
+
+      <?php if (count($videos) > 1 || !$videos[0]['playable']): ?>
+      <?php foreach ($groups as $label => $vs): ?>
+      <section class="ep-group">
+        <?php if ($label !== '' || count($groups) > 1): ?><h2><?= h($label !== '' ? $label : 'Other videos') ?></h2><?php endif; ?>
+        <ol class="episodes">
+          <?php foreach ($vs as $v): ?><li><?= episode_row($v, $t) ?></li><?php endforeach; ?>
+        </ol>
+      </section>
+      <?php endforeach; ?>
+      <?php endif; ?>
+    </div>
+  </article>
+<?php
+page_bottom(['progress.js']);
