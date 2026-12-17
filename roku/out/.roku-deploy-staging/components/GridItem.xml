@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="GridItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="showContent" />
+        <field id="focusPercent" type="float" onChange="showFocus" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/GridItem.brs" />
+    <script type="text/brightscript" uri="pkg:/source/bslib.brs" />
+    <children>
+        <Rectangle id="blank" width="160" height="240" color="0x2f5e4fff" />
+        <Label id="blankText" width="140" height="220" translation="[10,10]" wrap="true" horizAlign="center" vertAlign="center" font="font:SmallestBoldSystemFont" color="0xffffffff" />
+        <Poster id="poster" width="160" height="240" loadDisplayMode="scaleToZoom" />
+        <Rectangle id="bar" width="0" height="5" translation="[0,235]" color="0x74c4abff" />
+        <Label id="title" width="160" height="36" translation="[0,246]" horizAlign="center" font="font:SmallestSystemFont" color="0xe6ebe9ff" />
+    </children>
+</component>

@@ -8,6 +8,8 @@
         <Label id="hint" translation="[1100,62]" width="724" horizAlign="right" font="font:SmallSystemFont" color="0x9ba7a4ff" text="Press * for options" />
         <Label id="status" translation="[96,480]" width="1728" horizAlign="center" wrap="true" font="font:MediumSystemFont" color="0xe6ebe9ff" text="Loading..." />
         <RowList id="rows" visible="false" translation="[96,140]" itemComponentName="PosterItem" numRows="2" itemSize="[1728,450]" itemSpacing="[0,20]" rowItemSize="[[220,380]]" rowItemSpacing="[[30,0]]" showRowLabel="[true]" rowLabelOffset="[[0,16]]" rowLabelColor="0x74c4abff" rowFocusAnimationStyle="floatingFocus" />
+        <MarkupGrid id="grid" visible="false" translation="[96,140]" itemComponentName="GridItem" numColumns="8" numRows="3" itemSize="[160,290]" itemSpacing="[48,16]" vertFocusAnimationStyle="floatingFocus" />
+        <Label id="gridInfo" translation="[96,104]" width="1728" font="font:SmallestSystemFont" color="0x9ba7a4ff" />
         <Group id="episodes" visible="false">
             <Poster id="epPoster" translation="[96,150]" width="400" height="600" loadDisplayMode="scaleToFit" />
             <Label id="epTitle" translation="[560,150]" width="1260" font="font:LargeBoldSystemFont" color="0xe6ebe9ff" />

@@ -23,6 +23,19 @@
       rowLabelColor="0x74c4abff"
       rowFocusAnimationStyle="floatingFocus" />
 
+    <!-- A whole section (or a genre) as a full page of posters: 8 across, 3 rows on screen. -->
+    <MarkupGrid
+      id="grid"
+      visible="false"
+      translation="[96,140]"
+      itemComponentName="GridItem"
+      numColumns="8"
+      numRows="3"
+      itemSize="[160,290]"
+      itemSpacing="[48,16]"
+      vertFocusAnimationStyle="floatingFocus" />
+    <Label id="gridInfo" translation="[96,104]" width="1728" font="font:SmallestSystemFont" color="0x9ba7a4ff" />
+
     <Group id="episodes" visible="false">
       <Poster id="epPoster" translation="[96,150]" width="400" height="600" loadDisplayMode="scaleToFit" />
       <Label id="epTitle" translation="[560,150]" width="1260" font="font:LargeBoldSystemFont" color="0xe6ebe9ff" />

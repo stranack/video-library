@@ -12,6 +12,8 @@ sub init()
     m.epTitle = m.top.findNode("epTitle")
     m.epInfo = m.top.findNode("epInfo")
     m.video = m.top.findNode("video")
+    m.grid = m.top.findNode("grid")
+    m.gridInfo = m.top.findNode("gridInfo")
 
     m.store = CreateObject("roSGNode", "StoreTask")
     m.positions = ParseJson(m.global.positions)
@@ -27,6 +29,7 @@ sub init()
 
     m.rows.observeField("rowItemSelected", "onRowSelected")
     m.epList.observeField("itemSelected", "onEpisodeSelected")
+    m.grid.observeField("itemSelected", "onGridSelected")
     m.epList.observeField("itemFocused", "onEpisodeFocused")
     m.video.observeField("state", "onVideoState")
     m.video.notificationInterval = 5
@@ -198,6 +201,11 @@ sub buildRows()
         if sec.titles.Count() > 0
             row = CreateObject("roSGNode", "ContentNode")
             row.title = sec.label
+            ' First card: the whole section as a full page of posters.
+            all = CreateObject("roSGNode", "ContentNode")
+            all.addFields({ tid: "", vid: "", secKey: sec.key, percent: 0 })
+            all.title = "See all " + sec.titles.Count().ToStr() + " " + sec.label
+            row.appendChild(all)
             for each t in sec.titles
                 row.appendChild(makeItem(t, ""))
             end for
@@ -212,7 +220,7 @@ function makeItem(t as Object, vid as String) as Object
     ' A full bar under the poster means the admin has marked it watched.
     pct = 0
     if t.watched = true then pct = 100
-    item.addFields({ tid: t.id, vid: vid, percent: pct })
+    item.addFields({ tid: t.id, vid: vid, secKey: "", percent: pct })
     item.title = t.name
     if t.poster <> invalid then item.HDPosterUrl = t.poster
     return item
@@ -223,7 +231,10 @@ sub showHome()
     m.mode = "home"
     showStatus("")
     m.episodes.visible = false
+    m.grid.visible = false
+    m.gridInfo.text = ""
     m.video.visible = false
+    if m.catalogue <> invalid and m.catalogue.site <> invalid then m.heading.text = m.catalogue.site
     if m.rows.content = invalid or m.rows.content.getChildCount() = 0
         showStatus("Nothing to watch yet. Videos appear here once they've been converted to .mp4 on the site.")
         return
@@ -235,7 +246,9 @@ end sub
 sub onRowSelected()
     sel = m.rows.rowItemSelected
     item = m.rows.content.getChild(sel[0]).getChild(sel[1])
-    if item.vid <> ""
+    if item.secKey <> ""
+        openGrid(item.secKey, "")
+    else if item.vid <> ""
         playVideo(item.vid)
     else
         openTitle(item.tid)
@@ -268,6 +281,14 @@ sub showTop()
     end if
     s = m.stack.Peek()
     m.rows.visible = false
+    if s.kind = "grid"
+        showGrid(s)
+        return
+    end if
+    m.grid.visible = false
+    m.gridInfo.text = ""
+    if m.catalogue <> invalid and m.catalogue.site <> invalid then m.heading.text = m.catalogue.site
+    showStatus("")
     m.episodes.visible = true
     m.mode = "episodes"
     if s.kind = "title"
@@ -419,12 +440,142 @@ sub onEpisodeSelected()
     else if it.kind = "person"
         openList(it.name, titleItems(titlesWithPerson(it.name)))
     else if it.kind = "genre"
-        openList(it.name, titleItems(titlesInGenre(it.name)))
+        openGrid(it.sec, it.name)
+    else if it.kind = "gridgenre"
+        m.stack.Pop()
+        g = m.stack.Peek()
+        if g <> invalid and g.kind = "grid"
+            g.genre = it.name
+            g.focus = 0
+        end if
+        showTop()
     else if it.kind = "watched"
         setWatched(m.openTitleId, it.value, "manual")
     else if it.kind = "remove"
         confirmRemove()
     end if
+end sub
+
+' ---- Full-page grids: a whole section, or a genre (the website's section page) --------
+' Stack entry: {kind: "grid", sec: section key or "", genre: "" or a name, sort: "name"|"added", watch: ""|"no", focus}
+
+sub openGrid(sec as String, genre as String)
+    m.stack.Push({ kind: "grid", sec: sec, genre: genre, sort: "name", watch: "", focus: 0 })
+    showTop()
+end sub
+
+function gridTitles(g as Object) as Object
+    out = []
+    for each sec in m.catalogue.sections
+        if g.sec = "" or sec.key = g.sec
+            for each t in sec.titles
+                keep = true
+                if g.watch = "no" and t.watched = true then keep = false
+                if keep and g.genre <> "" then keep = hasGenre(t, g.genre)
+                if keep then out.Push(t)
+            end for
+        end if
+    end for
+    if g.sort = "added" then out.SortBy("added", "r")
+    return out
+end function
+
+function hasGenre(t as Object, genre as String) as Boolean
+    if t.genres = invalid then return false
+    for each x in t.genres
+        if x = genre then return true
+    end for
+    return false
+end function
+
+function sectionLabel(key as String) as String
+    for each sec in m.catalogue.sections
+        if sec.key = key then return sec.label
+    end for
+    return ""
+end function
+
+sub showGrid(g as Object)
+    m.episodes.visible = false
+    m.mode = "grid"
+    list = gridTitles(g)
+    m.gridTids = []
+    content = CreateObject("roSGNode", "ContentNode")
+    for each t in list
+        content.appendChild(makeItem(t, ""))
+        m.gridTids.Push(t.id)
+    end for
+    heading = "All titles"
+    if g.sec <> "" then heading = sectionLabel(g.sec)
+    if g.genre <> ""
+        if g.sec = "" then heading = g.genre else heading = heading + ": " + g.genre
+    end if
+    m.heading.text = heading
+    info = list.Count().ToStr() + " titles"
+    if list.Count() = 1 then info = "1 title"
+    if g.sort = "added" then info = info + ", recently added first" else info = info + ", A to Z"
+    if g.watch = "no" then info = info + ", not watched yet"
+    m.gridInfo.text = info + ".   Press * to sort or filter."
+    m.grid.content = content
+    m.grid.visible = true
+    if list.Count() = 0
+        showStatus("Nothing here. Press * to change the filter.")
+        m.grid.setFocus(false)
+        m.top.setFocus(true)
+        return
+    end if
+    showStatus("")
+    f = g.focus
+    if f >= list.Count() then f = list.Count() - 1
+    m.grid.jumpToItem = f
+    m.grid.setFocus(true)
+end sub
+
+sub onGridSelected()
+    i = m.grid.itemSelected
+    if m.gridTids = invalid or i < 0 or i >= m.gridTids.Count() then return
+    m.stack.Peek().focus = i
+    openTitle(m.gridTids[i])
+end sub
+
+sub changeGrid(choice as String)
+    g = m.stack.Peek()
+    if g = invalid or g.kind <> "grid" then return
+    if choice = "grid-genre"
+        ' Genres among this page's titles, picked from a list; the pick replaces this page's genre.
+        counts = {}
+        names = []
+        for each t in gridTitles({ sec: g.sec, genre: "", sort: "name", watch: g.watch })
+            if t.genres <> invalid
+                for each x in t.genres
+                    if counts[x] = invalid
+                        counts[x] = 0
+                        names.Push(x)
+                    end if
+                    counts[x] = counts[x] + 1
+                end for
+            end if
+        end for
+        if names.Count() = 0
+            showMessage("Genres", "No genres yet for these titles.")
+            return
+        end if
+        names.Sort("i")
+        items = []
+        for each x in names
+            items.Push({ kind: "gridgenre", name: x, label: x + "  (" + counts[x].ToStr() + ")" })
+        end for
+        m.stack.Push({ kind: "list", heading: "Pick a genre", items: items })
+        showTop()
+        return
+    end if
+    if choice = "sort-name" then g.sort = "name"
+    if choice = "sort-added" then g.sort = "added"
+    if choice = "grid-allgenres" then g.genre = ""
+    if choice = "grid-watch-no" then g.watch = "no"
+    if choice = "grid-watch-all" then g.watch = ""
+    g.focus = 0
+    showTop()
 end sub
 
 ' ---- Finding titles (the website's person, genre, search and watched pages) ----
@@ -499,7 +650,7 @@ sub openGenres()
     names.Sort("i")
     items = []
     for each g in names
-        items.Push({ kind: "genre", name: g, label: g + "  (" + counts[g].ToStr() + ")" })
+        items.Push({ kind: "genre", sec: "", name: g, label: g + "  (" + counts[g].ToStr() + ")" })
     end for
     openList("Genres", items)
 end sub
@@ -730,7 +881,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if m.mode = "video"
             backFromVideo()
             return true
-        else if m.mode = "episodes"
+        else if m.mode = "episodes" or m.mode = "grid"
             if m.stack.Count() > 0 then m.stack.Pop()
             showTop()
             return true
@@ -738,9 +889,35 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     else if key = "OK" and m.mode = "failed"
         loadCatalogue()
         return true
-    else if key = "options" and (m.mode = "home" or m.mode = "episodes" or m.mode = "failed")
+    else if key = "options" and (m.mode = "home" or m.mode = "episodes" or m.mode = "grid" or m.mode = "failed")
         m.optionKeys = []
         labels = []
+        if m.mode = "grid"
+            ' This page's own choices, as on the website's section page.
+            g = m.stack.Peek()
+            if g.sort = "added"
+                m.optionKeys.Push("sort-name")
+                labels.Push("Sort A to Z")
+            else
+                m.optionKeys.Push("sort-added")
+                labels.Push("Sort by recently added")
+            end if
+            m.optionKeys.Push("grid-genre")
+            labels.Push("Pick a genre")
+            if g.genre <> ""
+                m.optionKeys.Push("grid-allgenres")
+                labels.Push("All genres")
+            end if
+            if m.owner
+                if g.watch = "no"
+                    m.optionKeys.Push("grid-watch-all")
+                    labels.Push("Show watched titles too")
+                else
+                    m.optionKeys.Push("grid-watch-no")
+                    labels.Push("Only titles not watched yet")
+                end if
+            end if
+        end if
         if m.catalogue <> invalid
             m.optionKeys.Append(["search", "genres"])
             labels.Append(["Search", "Browse by genre"])
@@ -768,7 +945,9 @@ sub onOptions()
     d = m.top.dialog
     choice = m.optionKeys[d.buttonSelected]
     d.close = true
-    if choice = "search"
+    if Left(choice, 5) = "sort-" or Left(choice, 5) = "grid-"
+        changeGrid(choice)
+    else if choice = "search"
         askSearch()
     else if choice = "genres"
         openGenres()
