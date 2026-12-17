@@ -515,7 +515,7 @@ function art_credit(array $t): ?array
 
 // ---- Descriptions, genres and episode summaries ---------------------------------
 
-const META_VERSION = 3; // bump to fetch every title's details again
+const META_VERSION = 4; // bump to fetch every title's details again
 
 function meta_file(string $tid): string
 {
@@ -549,6 +549,8 @@ function art_refresh_details(array $t): void
     $directors = [];
     $creators = [];
     $cast = [];
+    $endYear = null;
+    $running = false;
     if ($e['source'] === 'tvmaze') {
         // Cast comes in billing order; crew "Creator" entries are the show's creators.
         foreach (array_slice((array) art_get_json(art_hosts()['tvmaze'] . '/shows/' . $id . '/cast'), 0, 8) as $c) {
@@ -562,6 +564,8 @@ function art_refresh_details(array $t): void
             }
         }
         $show = art_get_json(art_hosts()['tvmaze'] . '/shows/' . $id) ?? [];
+        $endYear = preg_match('/^(\d{4})/', (string) ($show['ended'] ?? ''), $m) ? (int) $m[1] : null;
+        $running = ($show['status'] ?? '') === 'Running';
         $summary = plain_text($show['summary'] ?? '');
         $genres = array_values(array_filter(array_map('strval', (array) ($show['genres'] ?? []))));
         foreach ((array) art_get_json(art_hosts()['tvmaze'] . '/shows/' . $id . '/episodes') as $ep) {
@@ -572,6 +576,10 @@ function art_refresh_details(array $t): void
     } elseif (tmdb_enabled()) {
         $type = $e['kind'] === 'tv' ? 'tv' : 'movie';
         $d = tmdb_request("/$type/$id", ['language' => 'en-US']) ?? [];
+        if ($type === 'tv') {
+            $running = !empty($d['in_production']);
+            $endYear = !$running && preg_match('/^(\d{4})/', (string) ($d['last_air_date'] ?? ''), $m) ? (int) $m[1] : null;
+        }
         $summary = plain_text($d['overview'] ?? '');
         foreach ((array) ($d['genres'] ?? []) as $g) {
             if (!empty($g['name'])) {
@@ -619,6 +627,8 @@ function art_refresh_details(array $t): void
     $entries[$tid]['directors'] = array_values(array_unique($directors));
     $entries[$tid]['creators'] = array_values(array_unique($creators));
     $entries[$tid]['cast'] = $cast;
+    $entries[$tid]['end_year'] = $endYear;
+    $entries[$tid]['running'] = $running;
     $entries[$tid]['meta_v'] = META_VERSION;
     unset($entries[$tid]['error'], $entries[$tid]['err_at']);
     save_art_entries($entries);
@@ -754,4 +764,23 @@ function apply_hidden(array $d): array
         $d['sections'][$key]['titles'] = array_values(array_filter($sec['titles'], fn($id) => !isset($h[$id])));
     }
     return $d;
+}
+
+/** "1980", "1980–1984" or "2005–present" for the title page; "" when unknown. */
+function title_years(array $t): string
+{
+    $start = $t['year'] ?? null;
+    if (!$start) {
+        return '';
+    }
+    $e = art_entries()[$t['id']] ?? null;
+    if ($e && ($e['status'] ?? '') === 'found' && ($e['kind'] ?? '') === 'tv') {
+        if (!empty($e['running'])) {
+            return $start . '–present';
+        }
+        if (!empty($e['end_year']) && (int) $e['end_year'] > (int) $start) {
+            return $start . '–' . (int) $e['end_year'];
+        }
+    }
+    return (string) $start;
 }

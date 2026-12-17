@@ -35,7 +35,7 @@ page_top($t['name'], ['active' => $t['section']]);
       <p class="kicker"><a href="<?= h(link_to('section.php', ['s' => $t['section']])) ?>"><?= h(section_label($t['section'])) ?></a></p>
       <h1 class="book-title"><?= h($t['name']) ?></h1>
       <p class="book-series">
-        <?= count($videos) === 1 ? 'Single video' : count($videos) . ' videos' ?><?php if (count($groups) > 1): ?> in <?= count($groups) ?> groups<?php endif; ?>
+        <?php if ($years = title_years($t)): ?><?= h($years) ?> · <?php endif; ?><?= count($videos) === 1 ? 'Single video' : count($videos) . ' videos' ?><?php if (count($groups) > 1): ?> in <?= count($groups) ?> groups<?php endif; ?>
         · <?= h(nice_size($bytes)) ?> · added <?= h(nice_date($t['added']) ?? '') ?>
       </p>
 
