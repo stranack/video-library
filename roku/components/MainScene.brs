@@ -168,7 +168,25 @@ sub onCatalogue(event as Object)
         end for
     end for
     buildRows()
-    showHome()
+    openStartPage()
+end sub
+
+' The channel opens on Movies as a full page of posters (Back from there shows the shelves).
+' While Movies is still empty, the first section that has something is used instead.
+sub openStartPage()
+    pick = ""
+    for each sec in m.catalogue.sections
+        if sec.titles.Count() > 0
+            if pick = "" or LCase(sec.key) = "movies" then pick = sec.key
+        end if
+    end for
+    m.stack = []
+    if pick = ""
+        showHome()
+        return
+    end if
+    m.rows.visible = false
+    openGrid(pick, "")
 end sub
 
 sub buildRows()
@@ -515,11 +533,11 @@ sub showGrid(g as Object)
     if list.Count() = 1 then info = "1 title"
     if g.sort = "added" then info = info + ", recently added first" else info = info + ", A to Z"
     if g.watch = "no" then info = info + ", not watched yet"
-    m.gridInfo.text = info + ".   Press * to sort or filter."
+    m.gridInfo.text = info + ".   Press * for Movies, TV, Documentaries, sorting and filters."
     m.grid.content = content
     m.grid.visible = true
     if list.Count() = 0
-        showStatus("Nothing here. Press * to change the filter.")
+        showStatus("Nothing here yet. Press * for other sections or filters.")
         m.grid.setFocus(false)
         m.top.setFocus(true)
         return
@@ -921,11 +939,11 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if m.catalogue <> invalid
             ' The website's section tabs: each opens that section's full page of posters.
             for each sec in m.catalogue.sections
-                if sec.titles.Count() > 0
-                    m.optionKeys.Push("sec:" + sec.key)
-                    labels.Push(sec.label)
-                end if
+                m.optionKeys.Push("sec:" + sec.key)
+                labels.Push("Browse " + sec.label)
             end for
+            m.optionKeys.Push("home")
+            labels.Push("Home shelves")
             m.optionKeys.Append(["search", "genres"])
             labels.Append(["Search", "Browse by genre"])
             if m.owner
@@ -939,7 +957,8 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         if m.owner then who = "admin"
         d = CreateObject("roSGNode", "StandardMessageDialog")
         d.title = "Video Library"
-        d.message = ["Signed in to " + m.global.server + " (" + who + ")"]
+        info = CreateObject("roAppInfo")
+        d.message = ["Signed in to " + m.global.server + " (" + who + "). Channel version " + info.GetVersion()]
         d.buttons = labels
         d.observeField("buttonSelected", "onOptions")
         m.top.dialog = d
@@ -952,7 +971,9 @@ sub onOptions()
     d = m.top.dialog
     choice = m.optionKeys[d.buttonSelected]
     d.close = true
-    if Left(choice, 4) = "sec:"
+    if choice = "home"
+        showHome()
+    else if Left(choice, 4) = "sec:"
         m.stack = []
         m.rows.visible = false
         openGrid(Mid(choice, 5), "")
