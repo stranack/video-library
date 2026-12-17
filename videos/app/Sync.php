@@ -150,6 +150,19 @@ final class Sync
                     $this->say(sprintf('Details and cover art: %d matched, %d not found, %d failed, %d still to look up.', $summary['art_found'], $summary['art_none'], $summary['art_errors'], $summary['art_pending']));
                 }
                 $summary['pending'] += $summary['art_pending'];
+
+                // 5. Rotten Tomatoes scores from OMDb, a few at a time (the free key allows 1,000 requests a day).
+                if (omdb_enabled()) {
+                    [$rtChecked, $rtScored, $rtLeft, $rtNote] = rt_update($lib['titles'], $started + $budgetSeconds);
+                    $summary['rt_checked'] = $rtChecked;
+                    $state['rt_pending'] = $rtLeft;
+                    if ($rtChecked) {
+                        $this->say(sprintf('Rotten Tomatoes: %d checked, %d with a score, %d still to check.', $rtChecked, $rtScored, $rtLeft));
+                    }
+                    if ($rtNote !== '') {
+                        $this->say($rtNote);
+                    }
+                }
             }
 
             $state['posters'] = $have;

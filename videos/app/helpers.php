@@ -369,6 +369,7 @@ function page_bottom(array $scripts = []): void
   <p class="credits">
     <?php if (tmdb_enabled() && is_file(APP_ROOT . '/assets/tmdb-logo.svg')): ?><a href="https://www.themoviedb.org/" rel="noopener"><img class="tmdb-logo" src="assets/tmdb-logo.svg" alt="TMDB" width="90" height="12"></a><?php endif; ?>
     <?php if (tmdb_enabled()): ?>Descriptions, genres and some cover art come from <a href="https://www.themoviedb.org/" rel="noopener">TMDB</a> and <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>. <?= h(TMDB_NOTICE) ?><?php else: ?>Descriptions, genres and some cover art come from <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>.<?php endif; ?>
+    <?php if (omdb_enabled()): ?>Rotten Tomatoes scores come from <a href="https://www.omdbapi.com/" rel="noopener">OMDb</a> (<a href="https://creativecommons.org/licenses/by-nc/4.0/" rel="noopener">CC BY-NC 4.0</a>).<?php endif; ?>
   </p>
   <?php endif; ?>
 </footer>

@@ -136,6 +136,21 @@ page_top('Admin', ['nav' => $signedIn, 'class' => 'admin']);
           <a href="art.php">Review matches</a>
           <?php if ($artErr): $first = reset($artErr); ?><br><span class="err"><?= count($artErr) ?> failed lookups, retried after a day. Latest: <?= h((string) $first['error']) ?></span><?php endif; ?>
         </dd></div>
+        <?php
+            $rtFound = array_filter($artFound, fn($e) => isset($e['rt']));
+            $rtChecked = array_filter($artFound, fn($e) => !empty($e['rt_at']));
+            $rtErr = array_filter($artFound, fn($e) => !empty($e['rt_error']));
+            $rtUse = omdb_usage();
+        ?>
+        <div><dt>Rotten Tomatoes</dt><dd>
+          <?php if (omdb_enabled()): ?>
+          <?= count($rtFound) ?> <?= count($rtFound) === 1 ? 'title has' : 'titles have' ?> a score, <?= count($rtChecked) - count($rtFound) ?> checked with none<?php if (!empty($state['rt_pending'])): ?>; <?= (int) $state['rt_pending'] ?> still to check<?php endif; ?>.
+          OMDb requests today: <?= (int) $rtUse['count'] ?> of <?= RT_PER_DAY ?><?= $rtUse['full'] ? ' (OMDb says the daily limit is reached)' : '' ?>.
+          <?php if ($rtErr): $first = reset($rtErr); ?><br><span class="err"><?= count($rtErr) ?> failed, retried after a day. Latest: <?= h((string) $first['rt_error']) ?></span><?php endif; ?>
+          <?php else: ?>
+          Off until you add <code>omdb_key</code> to config.php.
+          <?php endif; ?>
+        </dd></div>
         <?php endif; ?>
         <div><dt>Last checked</dt><dd><?= !empty($state['last_check']) ? h(date('M j, Y g:i a', strtotime($state['last_check']))) : 'Never' ?></dd></div>
         <div><dt>Library changed</dt><dd><?= !empty($state['last_change']) ? h(date('M j, Y g:i a', strtotime($state['last_change']))) : 'Never' ?></dd></div>

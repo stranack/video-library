@@ -581,3 +581,9 @@ a.genre:hover { color: var(--ink); border-color: var(--muted); }
 .book-done { margin: 10px 0 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.92rem; }
 .done-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px 2px 7px; border-radius: 999px; background: var(--accent-wash); color: var(--accent); font-weight: 600; }
 .done-when { color: var(--muted); }
+
+/* Rotten Tomatoes score */
+.rt-score { margin: 6px 0 0; display: flex; align-items: center; gap: 8px; font-size: 0.92rem; color: var(--muted, #666); }
+.rt-badge { display: inline-block; min-width: 3.2em; padding: 2px 8px; border-radius: 999px; font-weight: 700; text-align: center; color: #fff; }
+.rt-badge.fresh { background: #c0392b; }
+.rt-badge.rotten { background: #5a8f29; }

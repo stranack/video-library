@@ -38,6 +38,9 @@ page_top($t['name'], ['active' => $t['section']]);
         <?php if ($years = title_years($t)): ?><?= h($years) ?> · <?php endif; ?><?= count($videos) === 1 ? 'Single video' : count($videos) . ' videos' ?><?php if (count($groups) > 1): ?> in <?= count($groups) ?> groups<?php endif; ?>
         · <?= h(nice_size($bytes)) ?> · added <?= h(nice_date($t['added']) ?? '') ?>
       </p>
+      <?php if (($rt = title_rt_score($t)) !== null): ?>
+      <p class="rt-score" title="Rotten Tomatoes critics score, from OMDb"><span class="rt-badge <?= $rt >= 60 ? 'fresh' : 'rotten' ?>"><?= $rt ?>%</span> Rotten Tomatoes</p>
+      <?php endif; ?>
 
       <?php if (is_owner()): $doneAt = watched_titles()[$t['id']] ?? null; ?>
       <p class="book-done" data-watch-toggle data-id="<?= h($t['id']) ?>" data-done="<?= $doneAt !== null ? '1' : '0' ?>">

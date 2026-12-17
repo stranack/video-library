@@ -25,6 +25,7 @@ $GLOBALS['CONFIG'] = [
     'local_library_path'   => '',
     'data_dir'             => '',
     'tmdb_token'           => '',
+    'omdb_key'             => '',
     'cover_art_lookup'     => true,
 ];
 
@@ -52,3 +53,4 @@ require APP_DIR . '/Library.php';
 require APP_DIR . '/Sync.php';
 require APP_DIR . '/Artwork.php';
 require APP_DIR . '/Watched.php';
+require APP_DIR . '/Ratings.php';

@@ -60,6 +60,13 @@ return [
     'tmdb_token'       => '',
     'cover_art_lookup' => true,
 
+    // Rotten Tomatoes scores, from OMDb. Get a free key at
+    // https://www.omdbapi.com/apikey.aspx (click the activation link in the
+    // email they send), then paste the key here. Free keys allow 1,000
+    // requests a day; the hourly sync uses at most 40 an hour and stops at
+    // 900 a day. OMDb's content is CC BY-NC 4.0, credited in the footer.
+    'omdb_key'         => '',
+
     // Advanced: read the videos from a folder on this server instead of
     // Dropbox (each section's path is then a folder inside this one).
     // Leave empty to use Dropbox.

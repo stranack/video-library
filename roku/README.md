@@ -25,7 +25,7 @@ A Roku in developer mode holds one sideloaded channel at a time; installing anot
 
 The channel follows the website, so it gets the same features.
 
-- **OK** on a poster opens the title's page: its year, description, genres, director and cast, and its videos (a film has one **Play** line). Picking a video plays it.
+- **OK** on a poster opens the title's page: its year, Rotten Tomatoes score (when it has one), description, genres, director and cast, and its videos (a film has one **Play** line). Picking a video plays it.
 - Below the videos, **More with …** lists every title with that person, as on the website's person pages.
 - **Back** goes back one step: from the player, a list or a title page.
 - **\*** (options): **Search** (titles, directors and actors), **Browse by genre**, **Reload the library**, **Sign out**.

@@ -16,6 +16,7 @@ The site only reads Dropbox. It never changes, moves or deletes anything there.
 - Light and dark themes, and layouts that work on a phone
 - An admin page to connect Dropbox, run a sync, and see which videos still need converting
 - Descriptions, genres (with a genre filter on each section), director, creators, main cast (searchable, with a page per person) and episode summaries from TVmaze and TMDB, plus cover art for titles without a picture in Dropbox, with a page to fix wrong matches
+- Rotten Tomatoes scores from OMDb, on the title page and the Roku
 - A JSON interface (`api.php`) for the Roku channel
 
 What's been watched is remembered in each browser, so each person's phone or laptop keeps its own place.
@@ -139,6 +140,10 @@ Episodes are matched by name, since DVD numbering often differs from the TV list
 Only close name matches are kept (and the year must agree when both sides have one), so some titles will have none and a few may be wrong. **Admin → Review matches** (`art.php`) lists titles with no match and the automatic matches; open one to search both services and pick a picture, or to turn art off for it. A choice made there is never replaced by a later sync. Every matched title shows under the match's name on the site and the Roku (the Dropbox folder keeps its own name, which the review page shows beside it); turning a title's match off goes back to the folder's name. Titles with nothing found are looked up again after 14 days, or straight away once a TMDB key is added. Set `cover_art_lookup` to `false` to switch it off.
 
 The matches, descriptions and genres are in `data/art.json`, episode lists in `data/meta/`, and the pictures in `posters/art-*.jpg`. The Roku channel shows the description and genres (and each episode's summary) under a show's episode list.
+
+## Rotten Tomatoes scores
+
+With a free [OMDb](https://www.omdbapi.com/) key in `omdb_key` in `config.php` (get one at omdbapi.com/apikey.aspx and click the activation link in the email), each sync looks up the Rotten Tomatoes critics score of matched titles. OMDb finds a title by its IMDb ID, which comes from the title's TVmaze or TMDB match, and reports the score in its `Ratings` list. Free keys allow 1,000 requests a day, so each sync asks about at most 40 titles and stops at 900 a day; scores are checked again every 30 days. Many TV shows and documentaries have no score, and then nothing is shown. **Admin** shows how many have a score and today's OMDb count. OMDb's content is licensed CC BY-NC 4.0; the footer credits it. The score shows on the title page, in `api.php`'s catalogue (`rt_score`) and on the Roku.
 
 ## Watched
 

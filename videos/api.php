@@ -78,6 +78,7 @@ if ($action === 'catalogue') {
                 'watched' => is_watched($t['id']),
                 'description' => $info['summary'],
                 'genres' => $info['genres'],
+                'rt_score' => title_rt_score($t),
                 'directors' => $info['directors'],
                 'creators' => $info['creators'],
                 'cast'   => array_column(array_slice($info['cast'], 0, 6), 'name'),

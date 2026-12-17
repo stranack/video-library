@@ -381,6 +381,10 @@ end sub
 
 function titleBlurb(t as Object) as String
     text = ""
+    ' Rotten Tomatoes critics score from OMDb; absent (invalid) for many TV shows and documentaries.
+    if t.rt_score <> invalid and Type(t.rt_score) <> "String" and Type(t.rt_score) <> "roString"
+        text = "Rotten Tomatoes " + Str(Int(t.rt_score)).Trim() + "%. "
+    end if
     if t.genres <> invalid and t.genres.Count() > 0
         for each g in t.genres
             if text <> "" then text = text + ", "
