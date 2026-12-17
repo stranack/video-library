@@ -105,12 +105,12 @@ function art_get_json(string $url, array $headers = []): ?array
             throw new RuntimeException('TMDB refused the key in config.php (tmdb_token). Check that it is the API Read Access Token or the API key.');
         }
         if ($status < 200 || $status >= 300) {
-            throw new RuntimeException("Cover art lookup failed with HTTP $status.");
+            throw new RuntimeException("TVmaze/TMDB lookup failed with HTTP $status.");
         }
         $data = json_decode($body, true);
         return is_array($data) ? $data : null;
     }
-    throw new RuntimeException('Cover art lookup is being rate limited; it will try again next sync.');
+    throw new RuntimeException('TVmaze/TMDB lookups are being rate limited; it will try again next sync.');
 }
 
 function tmdb_request(string $path, array $params): ?array
@@ -379,14 +379,22 @@ function art_needs_lookup(array $t, ?array $entry): bool
     if ($entry === null) {
         return true;
     }
+    // After a failed lookup, wait a day before trying that title again.
+    if (!empty($entry['err_at']) && strtotime((string) $entry['err_at']) > time() - 86400) {
+        return false;
+    }
+    $found = ($entry['status'] ?? '') === 'found';
+    if ($found && ($entry['meta_v'] ?? 0) < META_VERSION) {
+        return true; // matched before details existed (also when you picked it by hand)
+    }
     if (!empty($entry['pinned'])) {
         return false;
     }
     if (($entry['query'] ?? '') !== art_query($t)) {
         return true; // renamed in Dropbox
     }
-    if (($entry['status'] ?? '') === 'found') {
-        return !is_file(art_image_file($t['id'])) || ($entry['meta_v'] ?? 0) < META_VERSION;
+    if ($found) {
+        return !is_file(art_image_file($t['id']));
     }
     // Nothing found before: try again if a TMDB key has been added since, or after a while.
     if (empty($entry['tmdb']) && tmdb_enabled()) {
@@ -415,7 +423,9 @@ function art_lookup_title(array $t): string
     $query = art_query($t);
     $year = $t['year'] ?? null;
     $e = art_entries()[$t['id']] ?? null;
-    if ($e && ($e['status'] ?? '') === 'found' && ($e['query'] ?? '') === $query && is_file(art_image_file($t['id']))) {
+    $keep = $e && ($e['status'] ?? '') === 'found' && is_file(art_image_file($t['id']))
+        && (!empty($e['pinned']) || ($e['query'] ?? '') === $query);
+    if ($keep) {
         art_refresh_details($t);
         return 'found';
     }
@@ -474,7 +484,7 @@ function art_credit(array $t): ?array
 
 // ---- Descriptions, genres and episode summaries ---------------------------------
 
-const META_VERSION = 1;
+const META_VERSION = 2; // bump to fetch every title's details again
 
 function meta_file(string $tid): string
 {
@@ -546,6 +556,7 @@ function art_refresh_details(array $t): void
     $entries[$tid]['summary'] = $summary;
     $entries[$tid]['genres'] = $genres;
     $entries[$tid]['meta_v'] = META_VERSION;
+    unset($entries[$tid]['error'], $entries[$tid]['err_at']);
     save_art_entries($entries);
 }
 
@@ -622,4 +633,14 @@ function episode_info(array $t): array
         }
     }
     return $out;
+}
+
+/** Remember that a title's lookup failed, so the next sync moves on to others. */
+function art_note_error(string $tid, string $msg): void
+{
+    $entries = art_entries(true);
+    $entries[$tid] = ($entries[$tid] ?? ['status' => 'pending', 'query' => '', 'pinned' => false]) + [];
+    $entries[$tid]['error'] = mb_substr($msg, 0, 300);
+    $entries[$tid]['err_at'] = date('c');
+    save_art_entries($entries);
 }

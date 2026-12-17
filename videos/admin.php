@@ -118,8 +118,23 @@ page_top('Admin', ['nav' => $signedIn, 'class' => 'admin']);
         <div><dt>Plays in a browser</dt><dd><?= number_format($stats['playable']) ?> videos<?php if ($stats['needs_conversion']): ?>; <?= number_format($stats['needs_conversion']) ?> still need converting (see below)<?php endif; ?></dd></div>
         <?php endif; ?>
         <div><dt>Posters</dt><dd><?= number_format($posterCount) ?><?php if (!empty($state['pending'])): ?> (<?= (int) $state['pending'] ?> still to fetch)<?php endif; ?><?php if (!empty($state['failed'])): ?>, <?= count($state['failed']) ?> unavailable<?php endif; ?></dd></div>
-        <?php if (cfg('cover_art_lookup', true)): $artAll = art_entries(); $artFound = count(array_filter($artAll, fn($e) => ($e['status'] ?? '') === 'found')); $artNone = count(array_filter($artAll, fn($e) => ($e['status'] ?? '') !== 'found')); ?>
-        <div><dt>Details and cover art</dt><dd><?= number_format($artFound) ?> titles matched<?php if ($artNone): ?>, <?= number_format($artNone) ?> with none found<?php endif; ?><?php if (!empty($state['art_pending'])): ?>, <?= (int) $state['art_pending'] ?> still to look up<?php endif; ?>. TVmaze is on<?= tmdb_enabled() ? ', TMDB is on' : '; TMDB is off until you add <code>tmdb_token</code> to config.php' ?>. <a href="art.php">Review matches</a></dd></div>
+        <?php if (cfg('cover_art_lookup', true)):
+            $artAll = art_entries();
+            $artFound = array_filter($artAll, fn($e) => ($e['status'] ?? '') === 'found');
+            $withDesc = count(array_filter($artFound, fn($e) => ($e['summary'] ?? '') !== ''));
+            $withGenres = count(array_filter($artFound, fn($e) => !empty($e['genres'])));
+            $noDetails = count(array_filter($artFound, fn($e) => ($e['meta_v'] ?? 0) < META_VERSION));
+            $artNone = count(array_filter($artAll, fn($e) => in_array($e['status'] ?? '', ['none', 'off'], true)));
+            $artErr = array_filter($artAll, fn($e) => !empty($e['error']));
+        ?>
+        <div><dt>Details and cover art</dt><dd>
+          <?= number_format(count($artFound)) ?> titles matched: <?= $withDesc ?> with a description, <?= $withGenres ?> with genres<?php if ($noDetails): ?>, <?= $noDetails ?> waiting for details<?php endif; ?>.
+          <?php if ($artNone): ?><?= $artNone ?> with no match.<?php endif; ?>
+          <?php if (!empty($state['art_pending'])): ?><?= (int) $state['art_pending'] ?> still to look up.<?php endif; ?>
+          TVmaze is on<?= tmdb_enabled() ? ', TMDB is on' : '; TMDB is off until you add <code>tmdb_token</code> to config.php' ?>.
+          <a href="art.php">Review matches</a>
+          <?php if ($artErr): $first = reset($artErr); ?><br><span class="err"><?= count($artErr) ?> failed lookups, retried after a day. Latest: <?= h((string) $first['error']) ?></span><?php endif; ?>
+        </dd></div>
         <?php endif; ?>
         <div><dt>Last checked</dt><dd><?= !empty($state['last_check']) ? h(date('M j, Y g:i a', strtotime($state['last_check']))) : 'Never' ?></dd></div>
         <div><dt>Library changed</dt><dd><?= !empty($state['last_change']) ? h(date('M j, Y g:i a', strtotime($state['last_change']))) : 'Never' ?></dd></div>
@@ -163,7 +178,7 @@ page_top('Admin', ['nav' => $signedIn, 'class' => 'admin']);
               '%s%d posters fetched, %d unavailable.%s %d still to do.',
               !empty($syncResult['updated']) ? 'Library updated. ' : 'No changes in the folders. ',
               $syncResult['posters_fetched'] ?? 0, $syncResult['posters_failed'] ?? 0,
-              isset($syncResult['art_found']) ? sprintf(' Details: %d matched, %d not found.', $syncResult['art_found'], $syncResult['art_none']) : '',
+              isset($syncResult['art_found']) ? sprintf(' Details: %d matched, %d not found, %d failed.', $syncResult['art_found'], $syncResult['art_none'], $syncResult['art_errors'] ?? 0) : '',
               $syncResult['pending'] ?? 0
           )) ?>
         </p>

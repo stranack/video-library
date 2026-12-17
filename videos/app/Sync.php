@@ -124,20 +124,29 @@ final class Sync
                 title_videos([], $lib);
                 $art = art_entries(true);
                 $artQueue = array_values(array_filter($lib['titles'], fn($t) => art_needs_lookup($t, $art[$t['id']] ?? null)));
-                $summary['art_found'] = $summary['art_none'] = 0;
-                try {
-                    while ($artQueue && microtime(true) - $started < $budgetSeconds) {
-                        $t = array_shift($artQueue);
+                $summary['art_found'] = $summary['art_none'] = $summary['art_errors'] = 0;
+                $failsInARow = 0;
+                while ($artQueue && microtime(true) - $started < $budgetSeconds) {
+                    $t = array_shift($artQueue);
+                    try {
                         $result = art_lookup_title($t);
                         $summary[$result === 'found' ? 'art_found' : 'art_none']++;
-                        usleep(300000); // stay well inside TVmaze's 20 calls per 10 seconds
+                        $failsInARow = 0;
+                    } catch (Throwable $e) {
+                        // One title's trouble shouldn't hold up the rest.
+                        art_note_error($t['id'], $e->getMessage());
+                        $summary['art_errors']++;
+                        $this->say('Details for ' . $t['name'] . ' failed: ' . $e->getMessage());
+                        if (++$failsInARow >= 3) {
+                            $this->say('Looking up details paused after 3 failures in a row; it carries on next sync.');
+                            break;
+                        }
                     }
-                } catch (Throwable $e) {
-                    $this->say('Looking up details stopped: ' . $e->getMessage());
+                    usleep(300000); // stay well inside TVmaze's 20 calls per 10 seconds
                 }
                 $summary['art_pending'] = $state['art_pending'] = count($artQueue);
-                if ($summary['art_found'] || $summary['art_none']) {
-                    $this->say(sprintf('Details and cover art: %d matched, %d not found, %d still to look up.', $summary['art_found'], $summary['art_none'], $summary['art_pending']));
+                if ($summary['art_found'] || $summary['art_none'] || $summary['art_errors']) {
+                    $this->say(sprintf('Details and cover art: %d matched, %d not found, %d failed, %d still to look up.', $summary['art_found'], $summary['art_none'], $summary['art_errors'], $summary['art_pending']));
                 }
                 $summary['pending'] += $summary['art_pending'];
             }

@@ -208,7 +208,7 @@ page_top($t ? 'Details: ' . $t['name'] : 'Details and cover art', ['class' => 'a
         <?= art_thumb($title) ?>
         <div class="info">
           <a href="<?= h(link_to('art.php', ['t' => $title['id']])) ?>"><?= h($title['name']) ?></a>
-          <div class="hint"><?= h(section_label($title['section'])) ?> · <?= h(art_source_text($e)) ?><?= $fromDropbox ? ' · picture from Dropbox' : '' ?></div>
+          <div class="hint"><?= h(section_label($title['section'])) ?> · <?= h(art_source_text($e)) ?><?= $fromDropbox ? ' · picture from Dropbox' : '' ?><?php if ($e && ($e['status'] ?? '') === 'found'): ?> · <?= ($e['summary'] ?? '') !== '' ? 'description' : 'no description' ?>, <?= !empty($e['genres']) ? h(implode(', ', $e['genres'])) : 'no genres' ?><?php endif; ?><?php if (!empty($e['error'])): ?> · <span class="err">failed: <?= h($e['error']) ?></span><?php endif; ?></div>
         </div>
       </li>
       <?php endforeach; ?>
