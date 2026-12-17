@@ -47,3 +47,29 @@
   var cont = document.querySelector('form[data-autocontinue]');
   if (cont) { setTimeout(function () { cont.submit(); }, 800); }
 })();
+
+// Title page (owner): mark a title as watched or not, as in the book library.
+(function () {
+  'use strict';
+  document.querySelectorAll('[data-watch-toggle]').forEach(function (box) {
+    var btn = box.querySelector('button');
+    if (!btn || !window.fetch) return;
+    btn.hidden = false;
+    btn.addEventListener('click', function () {
+      var done = box.getAttribute('data-done') === '1';
+      btn.disabled = true;
+      fetch('watched.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Video-Library': '1' },
+        body: JSON.stringify({ t: box.getAttribute('data-id'), watched: !done, how: 'manual' })
+      }).then(function (r) {
+        if (!r.ok) throw new Error('save failed');
+        location.reload();
+      }).catch(function () {
+        btn.disabled = false;
+        btn.textContent = 'Couldn\u2019t save \u2014 try again';
+      });
+    });
+  });
+})();

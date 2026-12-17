@@ -261,10 +261,12 @@ function title_meta(array $t): string
 function title_card(array $t): string
 {
     $meta = title_meta($t);
-    return '<li class="card" data-title="' . h($t['id']) . '"><a href="' . h(link_to('title.php', ['t' => $t['id']])) . '">'
+    $done = is_watched($t['id']);
+    return '<li class="card' . ($done ? ' is-watched' : '') . '" data-title="' . h($t['id']) . '"><a href="' . h(link_to('title.php', ['t' => $t['id']])) . '">'
         . '<span class="cover">' . poster_html($t) . '</span>'
         . '<span class="card-title">' . h($t['name']) . '</span>'
         . ($meta !== '' ? '<span class="card-author">' . h($meta) . '</span>' : '')
+        . ($done ? '<span class="card-progress card-done">' . check_icon() . 'Watched</span>' : '')
         . '</a></li>';
 }
 

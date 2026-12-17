@@ -28,6 +28,10 @@ foreach ($titles as $t) {
     }
 }
 ksort($genreCount, SORT_NATURAL | SORT_FLAG_CASE);
+$watchedFilter = is_owner() && in_array($_GET['w'] ?? '', ['yes', 'no'], true) ? (string) $_GET['w'] : '';
+if ($watchedFilter !== '') {
+    $titles = array_values(array_filter($titles, fn($t) => is_watched($t['id']) === ($watchedFilter === 'yes')));
+}
 $genre = (string) ($_GET['g'] ?? '');
 if ($genre !== '') {
     $titles = array_values(array_filter($titles, fn($t) => in_array($genre, title_info($t)['genres'], true)));
@@ -39,7 +43,7 @@ page_top($sec['label'], ['active' => $key]);
     <h1><?= h($sec['label']) ?><?= $genre !== '' ? ': ' . h($genre) : '' ?></h1>
     <p class="count"><?= count($titles) ?> <?= count($titles) === 1 ? 'title' : 'titles' ?></p>
   </div>
-  <?php if ($titles || $genre !== ''): ?>
+  <?php if ($titles || $genre !== '' || $watchedFilter !== ''): ?>
   <div class="toolbar">
     <div></div>
     <form class="sort" method="get">
@@ -53,6 +57,14 @@ page_top($sec['label'], ['active' => $key]);
         <?php endforeach; ?>
       </select>
       <?php endif; ?>
+      <?php if (is_owner()): ?>
+      <label for="w">Watched</label>
+      <select id="w" name="w" data-autosubmit>
+        <option value="">All</option>
+        <option value="yes"<?= $watchedFilter === 'yes' ? ' selected' : '' ?>>Watched</option>
+        <option value="no"<?= $watchedFilter === 'no' ? ' selected' : '' ?>>Not watched</option>
+      </select>
+      <?php endif; ?>
       <label for="sort">Sort</label>
       <select id="sort" name="sort" data-autosubmit>
         <option value="name"<?= $sort === 'name' ? ' selected' : '' ?>>A to Z</option>
@@ -64,7 +76,7 @@ page_top($sec['label'], ['active' => $key]);
   <?php if ($titles): ?>
   <ul class="grid"><?php foreach ($titles as $t) { echo title_card($t); } ?></ul>
   <?php else: ?>
-  <section class="empty"><p>No titles in this genre. <a href="<?= h(link_to('section.php', ['s' => $key])) ?>">Show all</a></p></section>
+  <section class="empty"><p>No titles match. <a href="<?= h(link_to('section.php', ['s' => $key])) ?>">Show all</a></p></section>
   <?php endif; ?>
   <?php else: ?>
   <section class="empty"><p><?= $sec['found'] ? 'No videos here yet.' : 'Coming soon: the ' . h($sec['path']) . ' folder isn’t in Dropbox yet.' ?></p></section>

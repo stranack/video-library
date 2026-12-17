@@ -16,6 +16,7 @@
     href: location.pathname.split('/').pop() + location.search
   };
   var nextHref = box.getAttribute('data-next');
+  var markedWatched = false;
   var triedFresh = false;
   var lastSaved = 0;
   var restoreAt = null;
@@ -44,6 +45,16 @@
     // Finished: the last 3%, or the last 90 seconds of anything over 20 minutes (end credits).
     var done = t >= d * 0.97 || (d >= 1200 && d - t < 90);
     VL.save(id, Object.assign({ t: done ? 0 : t, d: d, done: done || (VL.get(id) || {}).done && t < 30 }, info));
+    // The owner finishing a title's last video marks the whole title watched, as the book reader does.
+    if (done && !nextHref && !markedWatched && box.getAttribute('data-owner') === '1' && window.fetch) {
+      markedWatched = true;
+      fetch('watched.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Video-Library': '1' },
+        body: JSON.stringify({ t: box.getAttribute('data-title'), watched: true, how: 'end' })
+      }).catch(function () { markedWatched = false; });
+    }
   }
 
   video.addEventListener('loadedmetadata', function () {

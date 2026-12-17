@@ -51,3 +51,4 @@ require APP_DIR . '/Sources.php';
 require APP_DIR . '/Library.php';
 require APP_DIR . '/Sync.php';
 require APP_DIR . '/Artwork.php';
+require APP_DIR . '/Watched.php';

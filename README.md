@@ -140,6 +140,10 @@ Only close name matches are kept (and the year must agree when both sides have o
 
 The matches, descriptions and genres are in `data/art.json`, episode lists in `data/meta/`, and the pictures in `posters/art-*.jpg`. The Roku channel shows the description and genres (and each episode's summary) under a show's episode list.
 
+## Watched
+
+As in the book library, the admin's own **watched** list is kept on the server (`data/watched.json`), so every device signed in as admin sees it. A title page has **Mark as watched** / **Mark as unwatched**; finishing the last video of a title marks it automatically. Watched titles get a ✓ under their poster, and each section has a **Watched** filter. Family viewers don't see these marks; they keep their own per-device episode progress.
+
 ## Removing a title
 
 Signed in as admin, a title's page has a **Remove** button. It takes the title off the site and the Roku, and it stays off after syncs; nothing in Dropbox is touched. **Admin → Review matches → Removed from library** lists removed titles with a **Restore** button. The list is kept in `data/hidden.json`.

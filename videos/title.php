@@ -39,6 +39,12 @@ page_top($t['name'], ['active' => $t['section']]);
         · <?= h(nice_size($bytes)) ?> · added <?= h(nice_date($t['added']) ?? '') ?>
       </p>
 
+      <?php if (is_owner()): $doneAt = watched_titles()[$t['id']] ?? null; ?>
+      <p class="book-done" data-watch-toggle data-id="<?= h($t['id']) ?>" data-done="<?= $doneAt !== null ? '1' : '0' ?>">
+        <?php if ($doneAt !== null): ?><span class="done-badge"><?= check_icon() ?> Watched</span><?php if ($doneAt !== '' && ($ts = strtotime($doneAt))): ?> <span class="done-when">Finished <?= h(date('j F Y', $ts)) ?></span><?php endif; ?><?php endif; ?>
+        <button type="button" class="link-btn" hidden><?= $doneAt !== null ? 'Mark as unwatched' : 'Mark as watched' ?></button>
+      </p>
+      <?php endif; ?>
       <?php if ($info['genres']): ?>
       <p class="genres"><?php foreach ($info['genres'] as $g): ?><a class="genre" href="<?= h(link_to('section.php', ['s' => $t['section'], 'g' => $g])) ?>"><?= h($g) ?></a><?php endforeach; ?></p>
       <?php endif; ?>

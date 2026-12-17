@@ -34,7 +34,7 @@ page_top($single ? $t['name'] : $v['name'] . ' – ' . $t['name'], ['active' => 
          data-sub="<?= h($sub) ?>"
          data-poster="<?= h((string) $posterUrl) ?>"
          <?php if ($next): ?>data-next="<?= h(link_to('watch.php', ['v' => $next['id']])) ?>" data-next-name="<?= h($next['name']) ?>"<?php endif; ?>
-         <?php if (is_owner()): ?>data-dropbox="<?= h(dropbox_web_url($v['path'], true)) ?>"<?php endif; ?>>
+         <?php if (is_owner()): ?>data-owner="1" data-dropbox="<?= h(dropbox_web_url($v['path'], true)) ?>"<?php endif; ?>>
       <video controls playsinline preload="metadata">
         <?php foreach ($v['subs'] as $i => $s): ?>
         <track kind="subtitles" src="<?= h(link_to('subs.php', ['v' => $v['id'], 'i' => (string) $i])) ?>" srclang="<?= h(strtolower(substr($s['lang'] ?: 'en', 0, 2))) ?>" label="<?= h($s['lang'] ?: 'Subtitles') ?>"<?= $i === 0 ? ' default' : '' ?>>
