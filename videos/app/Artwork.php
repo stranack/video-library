@@ -274,13 +274,31 @@ function art_best_match(array $candidates, string $name, ?int $year): ?array
     return $bestScore >= 80 ? $best : null;
 }
 
+/**
+ * A title's videos as records ($t['videos'] holds only their ids). Sync passes
+ * the freshly built catalogue in, since library.json may have just changed.
+ */
+function title_videos(array $t, ?array $libData = null): array
+{
+    static $data = null;
+    if ($libData !== null) {
+        $data = $libData;
+        return [];
+    }
+    if ($data === null) {
+        $lib = Library::open();
+        $data = $lib ? $lib->data : ['videos' => []];
+    }
+    return array_values(array_filter(array_map(fn($id) => $data['videos'][$id] ?? null, (array) $t['videos'])));
+}
+
 /** 'tv' when the title looks like a series, otherwise 'movie'. */
 function art_kind(array $t): string
 {
     if ($t['section'] === 'tv') {
         return 'tv';
     }
-    $videos = (array) ($t['videos'] ?? []);
+    $videos = title_videos($t);
     foreach ($videos as $v) {
         if (($v['season'] ?? null) !== null || ($v['episode'] ?? null) !== null) {
             return 'tv';
@@ -315,9 +333,10 @@ function art_save_image(string $tid, string $url): bool
     return $jpeg !== null && write_atomic(art_image_file($tid), $jpeg);
 }
 
-/** Record a choice (automatic or by hand) and fetch its picture. */
-function art_apply(string $tid, array $choice, bool $pinned, string $query): bool
+/** Record a choice (automatic or by hand), fetch its picture, then its description and genres. */
+function art_apply(array $t, array $choice, bool $pinned, string $query): bool
 {
+    $tid = $t['id'];
     if (!art_save_image($tid, (string) $choice['img'])) {
         return false;
     }
@@ -336,12 +355,19 @@ function art_apply(string $tid, array $choice, bool $pinned, string $query): boo
         'at'     => date('c'),
     ];
     save_art_entries($entries);
+    try {
+        art_refresh_details($t);
+    } catch (Throwable $e) {
+        // The picture is in; the details are tried again next sync.
+        log_line('Details for ' . $t['name'] . ' not fetched yet: ' . $e->getMessage());
+    }
     return true;
 }
 
 function art_clear(string $tid, string $status, string $query, bool $pinned): void
 {
     @unlink(art_image_file($tid));
+    @unlink(meta_file($tid));
     $entries = art_entries(true);
     $entries[$tid] = ['status' => $status, 'query' => $query, 'pinned' => $pinned, 'tmdb' => tmdb_enabled(), 'at' => date('c')];
     save_art_entries($entries);
@@ -350,9 +376,6 @@ function art_clear(string $tid, string $status, string $query, bool $pinned): vo
 /** Does this title need an automatic lookup now? */
 function art_needs_lookup(array $t, ?array $entry): bool
 {
-    if (!empty($t['poster'])) {
-        return false; // Dropbox has a picture
-    }
     if ($entry === null) {
         return true;
     }
@@ -363,7 +386,7 @@ function art_needs_lookup(array $t, ?array $entry): bool
         return true; // renamed in Dropbox
     }
     if (($entry['status'] ?? '') === 'found') {
-        return !is_file(art_image_file($t['id']));
+        return !is_file(art_image_file($t['id'])) || ($entry['meta_v'] ?? 0) < META_VERSION;
     }
     // Nothing found before: try again if a TMDB key has been added since, or after a while.
     if (empty($entry['tmdb']) && tmdb_enabled()) {
@@ -391,11 +414,16 @@ function art_lookup_title(array $t): string
 {
     $query = art_query($t);
     $year = $t['year'] ?? null;
+    $e = art_entries()[$t['id']] ?? null;
+    if ($e && ($e['status'] ?? '') === 'found' && ($e['query'] ?? '') === $query && is_file(art_image_file($t['id']))) {
+        art_refresh_details($t);
+        return 'found';
+    }
     foreach (art_alt_queries($query) as $q) {
         foreach (art_stages(art_kind($t)) as $stage) {
             $best = art_best_match(art_search_stage($stage, $q, $year), $q, $year);
             if ($best !== null) {
-                if (art_apply($t['id'], $best, false, $query)) {
+                if (art_apply($t, $best, false, $query)) {
                     return 'found';
                 }
                 break 2;
@@ -415,6 +443,7 @@ function art_prune(array $titleIds): void
     foreach (array_keys($entries) as $tid) {
         if (!isset($keep[$tid])) {
             @unlink(art_image_file((string) $tid));
+            @unlink(meta_file((string) $tid));
             unset($entries[$tid]);
             $changed = true;
         }
@@ -424,15 +453,173 @@ function art_prune(array $titleIds): void
     }
 }
 
-/** For the title page: where the cover art came from, when it's looked-up art in use. */
+/** For the title page: where the description and (maybe) the cover art came from. */
 function art_credit(array $t): ?array
 {
-    if (!empty($t['poster']) && is_file(poster_file($t['id']))) {
-        return null;
-    }
     $e = art_entries()[$t['id']] ?? null;
-    if (!$e || ($e['status'] ?? '') !== 'found' || !is_file(art_image_file($t['id']))) {
+    if (!$e || ($e['status'] ?? '') !== 'found') {
         return null;
     }
-    return ['label' => $e['source'] === 'tmdb' ? 'TMDB' : 'TVmaze', 'link' => (string) $e['link']];
+    $artUsed = !(!empty($t['poster']) && is_file(poster_file($t['id']))) && is_file(art_image_file($t['id']));
+    $hasText = ($e['summary'] ?? '') !== '' || !empty($e['genres']);
+    if (!$artUsed && !$hasText) {
+        return null;
+    }
+    return [
+        'what'  => $artUsed && $hasText ? 'Description and cover art' : ($artUsed ? 'Cover art' : 'Description'),
+        'label' => $e['source'] === 'tmdb' ? 'TMDB' : 'TVmaze',
+        'link'  => (string) $e['link'],
+    ];
+}
+
+// ---- Descriptions, genres and episode summaries ---------------------------------
+
+const META_VERSION = 1;
+
+function meta_file(string $tid): string
+{
+    return DATA_DIR . '/meta/' . preg_replace('/[^a-f0-9]/', '', $tid) . '.json';
+}
+
+/** HTML from TVmaze (or plain text from TMDB) as tidy plain text. */
+function plain_text(?string $s): string
+{
+    $s = (string) $s;
+    $s = preg_replace('~<\s*br\s*/?>~i', "\n", $s);
+    $s = preg_replace('~</p>~i', "\n\n", (string) $s);
+    $s = html_entity_decode(strip_tags((string) $s), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $s = preg_replace("/[ \t]+/", ' ', $s);
+    $s = preg_replace("/\n\s*\n+/", "\n\n", (string) $s);
+    return trim((string) $s);
+}
+
+/** Fetch the description, genres and episode list for a title's current match. */
+function art_refresh_details(array $t): void
+{
+    $tid = $t['id'];
+    $e = art_entries(true)[$tid] ?? null;
+    if (!$e || ($e['status'] ?? '') !== 'found') {
+        return;
+    }
+    $id = (int) $e['ext_id'];
+    $summary = '';
+    $genres = [];
+    $episodes = [];
+    if ($e['source'] === 'tvmaze') {
+        $show = art_get_json(art_hosts()['tvmaze'] . '/shows/' . $id) ?? [];
+        $summary = plain_text($show['summary'] ?? '');
+        $genres = array_values(array_filter(array_map('strval', (array) ($show['genres'] ?? []))));
+        foreach ((array) art_get_json(art_hosts()['tvmaze'] . '/shows/' . $id . '/episodes') as $ep) {
+            if (is_array($ep) && isset($ep['season'], $ep['number'])) {
+                $episodes[] = ['season' => (int) $ep['season'], 'number' => (int) $ep['number'], 'name' => (string) ($ep['name'] ?? ''), 'summary' => plain_text($ep['summary'] ?? '')];
+            }
+        }
+    } elseif (tmdb_enabled()) {
+        $type = $e['kind'] === 'tv' ? 'tv' : 'movie';
+        $d = tmdb_request("/$type/$id", ['language' => 'en-US']) ?? [];
+        $summary = plain_text($d['overview'] ?? '');
+        foreach ((array) ($d['genres'] ?? []) as $g) {
+            if (!empty($g['name'])) {
+                $genres[] = (string) $g['name'];
+            }
+        }
+        if ($type === 'tv') {
+            // Only the seasons this title has, to keep the number of requests down.
+            $seasons = array_unique(array_map(fn($v) => (int) ($v['season'] ?? 1), array_filter(title_videos($t), fn($v) => $v['episode'] !== null || $v['season'] !== null)));
+            foreach (array_slice($seasons ?: [1], 0, 40) as $n) {
+                $sd = tmdb_request("/tv/$id/season/$n", ['language' => 'en-US']);
+                foreach ((array) ($sd['episodes'] ?? []) as $ep) {
+                    if (is_array($ep) && isset($ep['episode_number'])) {
+                        $episodes[] = ['season' => (int) ($ep['season_number'] ?? $n), 'number' => (int) $ep['episode_number'], 'name' => (string) ($ep['name'] ?? ''), 'summary' => plain_text($ep['overview'] ?? '')];
+                    }
+                }
+            }
+        }
+    } else {
+        return; // a TMDB match chosen earlier, but the key has been removed
+    }
+    if (!is_dir(DATA_DIR . '/meta')) {
+        @mkdir(DATA_DIR . '/meta', 0755, true);
+    }
+    write_json(meta_file($tid), $episodes);
+    $entries = art_entries(true);
+    $entries[$tid]['summary'] = $summary;
+    $entries[$tid]['genres'] = $genres;
+    $entries[$tid]['meta_v'] = META_VERSION;
+    save_art_entries($entries);
+}
+
+/** A title's description and genres, if it has a match. */
+function title_info(array $t): array
+{
+    $e = art_entries()[$t['id']] ?? null;
+    if (!$e || ($e['status'] ?? '') !== 'found') {
+        return ['summary' => '', 'genres' => []];
+    }
+    return ['summary' => (string) ($e['summary'] ?? ''), 'genres' => (array) ($e['genres'] ?? [])];
+}
+
+function is_generic_episode_name(string $name): bool
+{
+    return $name === '' || (bool) preg_match('/^(episode|part)\s+\d+(, part \d+)?$/i', $name);
+}
+
+/**
+ * Official names and summaries for a title's videos, keyed by video id.
+ * A video with a real name is matched by name (numbering often differs
+ * between a DVD set and the TV listings); one called just "Episode 3" is
+ * matched by season and number.
+ */
+function episode_info(array $t): array
+{
+    $file = meta_file($t['id']);
+    if (!is_file($file)) {
+        return [];
+    }
+    $eps = read_json($file);
+    if (!$eps) {
+        return [];
+    }
+    $seasons = array_unique(array_column($eps, 'season'));
+    $out = [];
+    foreach (title_videos($t) as $v) {
+        $found = null;
+        if (!is_generic_episode_name((string) $v['name'])) {
+            $want = art_norm((string) $v['name']);
+            $bestScore = 0.0;
+            foreach ($eps as $ep) {
+                $got = art_norm((string) $ep['name']);
+                if ($got === '' || $want === '') {
+                    continue;
+                }
+                if ($got === $want) {
+                    $score = 100.0;
+                } else {
+                    similar_text($want, $got, $score);
+                }
+                if ($v['season'] !== null && $ep['season'] === $v['season']) {
+                    $score += 5;
+                }
+                if ($score > $bestScore) {
+                    $bestScore = $score;
+                    $found = $ep;
+                }
+            }
+            if ($bestScore < 85) {
+                $found = null;
+            }
+        } elseif ($v['episode'] !== null) {
+            $season = $v['season'] ?? (count($seasons) === 1 ? reset($seasons) : 1);
+            foreach ($eps as $ep) {
+                if ($ep['season'] === $season && $ep['number'] === $v['episode']) {
+                    $found = $ep;
+                    break;
+                }
+            }
+        }
+        if ($found) {
+            $out[$v['id']] = ['name' => (string) $found['name'], 'summary' => (string) $found['summary']];
+        }
+    }
+    return $out;
 }

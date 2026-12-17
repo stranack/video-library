@@ -15,7 +15,7 @@ The site only reads Dropbox. It never changes, moves or deletes anything there.
 - Search across titles and episode names
 - Light and dark themes, and layouts that work on a phone
 - An admin page to connect Dropbox, run a sync, and see which videos still need converting
-- Cover art looked up on TVmaze and TMDB for titles without a picture in Dropbox, with a page to fix wrong matches
+- Descriptions, genres (with a genre filter on each section) and episode summaries from TVmaze and TMDB, plus cover art for titles without a picture in Dropbox, with a page to fix wrong matches
 - A JSON interface (`api.php`) for the Roku channel
 
 What's been watched is remembered in each browser, so each person's phone or laptop keeps its own place.
@@ -134,16 +134,19 @@ If you can't use cron, set a random `cron_key` in `config.php` and point a web c
 - A Dropbox temporary link works for anyone who has it, for four hours. The site only hands links to signed-in viewers, but a viewer could copy one out of the browser and share it during those hours.
 - Dropbox's documentation for temporary links says they're meant for streaming file content, and also that the link "should not be used to display content directly in the browser". Playing them in a `<video>` element works and is common, but it's worth knowing Dropbox doesn't promise it.
 
-## Cover art
+## Descriptions, genres and cover art
 
-A picture in a title's Dropbox folder (`poster.jpg`, `folder.jpg`, `cover.jpg` and so on) is always used first. For titles without one, each sync looks the title up and saves a close match:
+Each sync looks every title up and keeps a close match. The match gives the title its description and genres, and episode summaries where the TV listings have them. It also gives cover art, but a picture in the title's Dropbox folder (`poster.jpg`, `folder.jpg`, `cover.jpg` and so on) always comes first.
+
+Episodes are matched by name, since DVD numbering often differs from the TV listings; a file named only by number ("S01E03") is matched by season and episode, and then also takes the episode's real name.
+
 
 - **TV shows** try [TVmaze](https://www.tvmaze.com/api) first. It needs no key; its data is licensed CC BY-SA and asks for a link back, which the title page and footer give.
 - **Films and documentaries** use [TMDB](https://developer.themoviedb.org/docs). It needs a free account: on themoviedb.org open **Settings → API**, then paste the **API Read Access Token** (or the shorter API key) into `tmdb_token` in `config.php`. TMDB is free for non-commercial use as long as it's credited; the footer carries the credit and the notice TMDB asks for. To show TMDB's logo too, download one of the approved logos from [themoviedb.org/about/logos-attribution](https://www.themoviedb.org/about/logos-attribution) and save it as `assets/tmdb-logo.svg`.
 
-Only close name matches are kept (and the year must agree when both sides have one), so some titles will have none and a few may be wrong. **Admin → Review cover art** (`art.php`) lists titles with no art and the automatic matches; open one to search both services and pick a picture, or to turn art off for it. A choice made there is never replaced by a later sync. Titles with nothing found are looked up again after 14 days, or straight away once a TMDB key is added. Set `cover_art_lookup` to `false` to switch it off.
+Only close name matches are kept (and the year must agree when both sides have one), so some titles will have none and a few may be wrong. **Admin → Review matches** (`art.php`) lists titles with no match and the automatic matches; open one to search both services and pick a picture, or to turn art off for it. A choice made there is never replaced by a later sync. Titles with nothing found are looked up again after 14 days, or straight away once a TMDB key is added. Set `cover_art_lookup` to `false` to switch it off.
 
-The choices are in `data/art.json` and the pictures in `posters/art-*.jpg`.
+The matches, descriptions and genres are in `data/art.json`, episode lists in `data/meta/`, and the pictures in `posters/art-*.jpg`. The Roku channel shows the description and genres (and each episode's summary) under a show's episode list.
 
 ## The Roku channel
 

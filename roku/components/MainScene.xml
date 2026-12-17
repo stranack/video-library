@@ -30,10 +30,11 @@
         id="epList"
         translation="[560,240]"
         itemSize="[1260,64]"
-        numRows="12"
+        numRows="9"
         vertFocusAnimationStyle="floatingFocus"
         color="0xe6ebe9ff"
         focusedColor="0x131817ff" />
+      <Label id="epInfo" translation="[560,850]" width="1260" height="190" wrap="true" font="font:SmallSystemFont" color="0x9ba7a4ff" />
     </Group>
 
     <Video id="video" width="1920" height="1080" visible="false" />

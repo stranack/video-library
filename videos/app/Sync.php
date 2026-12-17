@@ -118,9 +118,10 @@ final class Sync
             }
             $summary['pending'] = count($queue);
 
-            // 4. Cover art from TVmaze / TMDB for titles with no picture in Dropbox.
+            // 4. Descriptions, genres and (where Dropbox has no picture) cover art from TVmaze / TMDB.
             if (cfg('cover_art_lookup', true)) {
                 art_prune(array_column($lib['titles'], 'id'));
+                title_videos([], $lib);
                 $art = art_entries(true);
                 $artQueue = array_values(array_filter($lib['titles'], fn($t) => art_needs_lookup($t, $art[$t['id']] ?? null)));
                 $summary['art_found'] = $summary['art_none'] = 0;
@@ -132,11 +133,11 @@ final class Sync
                         usleep(300000); // stay well inside TVmaze's 20 calls per 10 seconds
                     }
                 } catch (Throwable $e) {
-                    $this->say('Cover art lookup stopped: ' . $e->getMessage());
+                    $this->say('Looking up details stopped: ' . $e->getMessage());
                 }
                 $summary['art_pending'] = $state['art_pending'] = count($artQueue);
                 if ($summary['art_found'] || $summary['art_none']) {
-                    $this->say(sprintf('Cover art: %d found, %d not found, %d still to look up.', $summary['art_found'], $summary['art_none'], $summary['art_pending']));
+                    $this->say(sprintf('Details and cover art: %d matched, %d not found, %d still to look up.', $summary['art_found'], $summary['art_none'], $summary['art_pending']));
                 }
                 $summary['pending'] += $summary['art_pending'];
             }

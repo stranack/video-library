@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PosterItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="showContent" />
+        <field id="focusPercent" type="float" onChange="showFocus" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/PosterItem.brs" />
+    <script type="text/brightscript" uri="pkg:/source/bslib.brs" />
+    <children>
+        <Rectangle id="blank" width="220" height="330" color="0x2f5e4fff" />
+        <Label id="blankText" width="190" height="300" translation="[15,15]" wrap="true" horizAlign="center" vertAlign="center" font="font:SmallBoldSystemFont" color="0xffffffff" />
+        <Poster id="poster" width="220" height="330" loadDisplayMode="scaleToZoom" />
+        <Rectangle id="bar" width="0" height="6" translation="[0,324]" color="0x74c4abff" />
+        <Label id="title" width="220" height="40" translation="[0,340]" horizAlign="center" font="font:SmallSystemFont" color="0xe6ebe9ff" />
+    </children>
+</component>

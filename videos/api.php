@@ -40,11 +40,15 @@ if ($action === 'catalogue') {
         $titles = [];
         foreach ($lib->titlesIn($skey) as $t) {
             $videos = [];
+            $info = title_info($t);
+            $epInfo = episode_info($t);
             foreach ($lib->videosOf($t) as $v) {
                 if ($v['playable']) {
+                    $ei = $epInfo[$v['id']] ?? null;
                     $videos[] = [
                         'id'      => $v['id'],
-                        'name'    => $v['name'],
+                        'name'    => $ei && $ei['name'] !== '' && is_generic_episode_name((string) $v['name']) ? $ei['name'] : $v['name'],
+                        'description' => $ei['summary'] ?? '',
                         'group'   => $v['group'],
                         'episode' => $v['episode'],
                         // .srt files only: the Roku reads sideloaded .srt but not WebVTT.
@@ -63,6 +67,8 @@ if ($action === 'catalogue') {
                 'id'     => $t['id'],
                 'name'   => $t['name'],
                 'year'   => $t['year'],
+                'description' => $info['summary'],
+                'genres' => $info['genres'],
                 'added'  => $t['added'],
                 'poster' => $poster ? $base . '/' . $poster . '&key=' . rawurlencode($key) : null,
                 'videos' => $videos,

@@ -50,8 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $t) {
                     if (!in_array($linkHost, ['www.themoviedb.org', 'www.tvmaze.com'], true)) {
                         $choice['link'] = '';
                     }
-                    if (art_apply($t['id'], $choice, true, art_query($t))) {
-                        $notice = 'Cover art saved. It stays until you change it here.';
+                    if (art_apply($t, $choice, true, art_query($t))) {
+                        $notice = 'Saved, with its description and genres. It stays until you change it here.';
                     } else {
                         $error = 'That picture couldn’t be downloaded. Try another one.';
                     }
@@ -61,6 +61,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $t) {
                     $notice = 'Cover art turned off for this title. It shows a plain card unless Dropbox has a picture.';
                     break;
                 case 'auto':
+                    $all = art_entries(true);
+                    unset($all[$t['id']]);
+                    save_art_entries($all);
                     $r = art_lookup_title($t);
                     $notice = $r === 'found' ? 'Looked up again and found a match.' : 'Looked up again; no close match. Search below to pick one by hand.';
                     break;
@@ -91,7 +94,7 @@ function art_thumb(array $t): string
     return '<span class="thumb">' . poster_html($t) . '</span>';
 }
 
-page_top($t ? 'Cover art: ' . $t['name'] : 'Cover art', ['class' => 'admin']);
+page_top($t ? 'Details: ' . $t['name'] : 'Details and cover art', ['class' => 'admin']);
 ?>
   <section class="admin-wrap">
     <?php if ($notice): ?><p class="flash flash-ok" role="status"><?= h($notice) ?></p><?php endif; ?>
@@ -110,15 +113,20 @@ page_top($t ? 'Cover art: ' . $t['name'] : 'Cover art', ['class' => 'admin']);
         $searchError = $ex->getMessage();
     }
 ?>
-    <p class="kicker"><a href="art.php">All cover art</a> · <a href="<?= h(link_to('title.php', ['t' => $t['id']])) ?>">Back to the title</a></p>
+    <p class="kicker"><a href="art.php">All titles</a> · <a href="<?= h(link_to('title.php', ['t' => $t['id']])) ?>">Back to the title</a></p>
     <h1><?= h($t['name']) ?></h1>
     <div class="panel art-current">
       <?= art_thumb($t) ?>
       <div>
         <?php if ($fromDropbox): ?>
-          <p>This title uses the picture from its Dropbox folder. That always comes first. To use looked-up art instead, remove or rename that picture in Dropbox.</p>
+          <p><?= h(art_source_text($e)) ?></p>
+          <p class="hint">The cover comes from the picture in the Dropbox folder, which always comes first. The match below still gives the description and genres.</p>
         <?php else: ?>
           <p><?= h(art_source_text($e)) ?></p>
+        <?php endif; ?>
+        <?php $info = title_info($t); if ($info['genres'] || $info['summary'] !== ''): ?>
+          <?php if ($info['genres']): ?><p class="genres"><?php foreach ($info['genres'] as $g): ?><span class="genre"><?= h($g) ?></span><?php endforeach; ?></p><?php endif; ?>
+          <?php if ($info['summary'] !== ''): ?><p class="hint"><?= h(mb_strimwidth($info['summary'], 0, 300, '…')) ?></p><?php endif; ?>
         <?php endif; ?>
         <div class="btn-row">
           <form method="post"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="t" value="<?= h($t['id']) ?>"><input type="hidden" name="action" value="auto"><button class="btn btn-quiet">Look up automatically</button></form>
@@ -128,7 +136,7 @@ page_top($t ? 'Cover art: ' . $t['name'] : 'Cover art', ['class' => 'admin']);
     </div>
 
     <div class="panel">
-      <h2>Pick a picture</h2>
+      <h2>Pick the right match</h2>
       <form method="get" class="inline-form">
         <input type="hidden" name="t" value="<?= h($t['id']) ?>">
         <label class="visually-hidden" for="q">Search for</label>
@@ -173,9 +181,9 @@ page_top($t ? 'Cover art: ' . $t['name'] : 'Cover art', ['class' => 'admin']);
         $fromDropbox = !empty($title['poster']);
         $hasArt = $e && ($e['status'] ?? '') === 'found';
         $keep = match ($filter) {
-            'auto'  => !$fromDropbox && $hasArt && empty($e['pinned']),
+            'auto'  => $hasArt && empty($e['pinned']),
             'all'   => true,
-            default => !$fromDropbox && !$hasArt,
+            default => !$hasArt,
         };
         if ($keep) {
             $rows[] = [$title, $e, $fromDropbox];
@@ -184,10 +192,10 @@ page_top($t ? 'Cover art: ' . $t['name'] : 'Cover art', ['class' => 'admin']);
     usort($rows, fn($a, $b) => [$a[0]['section'], $a[0]['sort']] <=> [$b[0]['section'], $b[0]['sort']]);
 ?>
     <p class="kicker"><a href="admin.php">Admin</a></p>
-    <h1>Cover art</h1>
-    <p>Titles with a picture in their Dropbox folder use it. For the rest, each sync looks the title up on TVmaze<?= tmdb_enabled() ? ' and TMDB' : '' ?> and keeps a close match. Check the automatic matches, because a few may be wrong.</p>
+    <h1>Details and cover art</h1>
+    <p>Each sync looks titles up on TVmaze<?= tmdb_enabled() ? ' and TMDB' : '' ?> and keeps a close match, which gives the title its description, genres and episode summaries, and its cover art when the Dropbox folder has no picture. Check the automatic matches, because a few may be wrong.</p>
     <p class="filter-row">
-      <?php foreach (['missing' => 'No cover art', 'auto' => 'Automatic matches to check', 'all' => 'Everything'] as $k => $label): ?>
+      <?php foreach (['missing' => 'No match found', 'auto' => 'Automatic matches to check', 'all' => 'Everything'] as $k => $label): ?>
         <?php if ($k === $filter): ?><strong><?= h($label) ?></strong><?php else: ?><a href="<?= h(link_to('art.php', ['show' => $k])) ?>"><?= h($label) ?></a><?php endif; ?>
       <?php endforeach; ?>
     </p>
@@ -200,7 +208,7 @@ page_top($t ? 'Cover art: ' . $t['name'] : 'Cover art', ['class' => 'admin']);
         <?= art_thumb($title) ?>
         <div class="info">
           <a href="<?= h(link_to('art.php', ['t' => $title['id']])) ?>"><?= h($title['name']) ?></a>
-          <div class="hint"><?= h(section_label($title['section'])) ?> · <?= $fromDropbox ? 'Picture from Dropbox' : h(art_source_text($e)) ?></div>
+          <div class="hint"><?= h(section_label($title['section'])) ?> · <?= h(art_source_text($e)) ?><?= $fromDropbox ? ' · picture from Dropbox' : '' ?></div>
         </div>
       </li>
       <?php endforeach; ?>

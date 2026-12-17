@@ -552,3 +552,17 @@ a.ep.is-current { background: var(--accent-wash); }
 .art-current .thumb img, .art-current .thumb .blank { width: 100%; height: 100%; object-fit: cover; display: block; }
 .filter-row { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 10px; }
 .inline-form input[size="5"] { flex: 0 0 6rem; width: 6rem; }
+
+/* Descriptions and genres */
+.genres { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.genre { display: inline-block; padding: 3px 10px; border: 1px solid var(--rule); border-radius: 999px; font-size: 0.8rem; color: var(--muted); text-decoration: none; }
+a.genre:hover { color: var(--ink); border-color: var(--muted); }
+.summary { max-width: 62ch; margin: 14px 0 4px; line-height: 1.55; }
+.summary p { margin: 0 0 0.7em; }
+.ep-sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-family: var(--sans, inherit); font-size: 0.84rem; color: var(--muted); line-height: 1.4; margin-top: 2px; font-weight: 400; }
+.ep-name { min-width: 0; }
+.sort label[for="g"] { margin-left: 0; }
+
+@media (max-width: 600px) {
+  .ep-off .ep-state { grid-column: 2 / -1; text-align: left; }
+}

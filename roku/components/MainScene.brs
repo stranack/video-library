@@ -10,6 +10,7 @@ sub init()
     m.epList = m.top.findNode("epList")
     m.epPoster = m.top.findNode("epPoster")
     m.epTitle = m.top.findNode("epTitle")
+    m.epInfo = m.top.findNode("epInfo")
     m.video = m.top.findNode("video")
 
     m.store = CreateObject("roSGNode", "StoreTask")
@@ -23,6 +24,7 @@ sub init()
 
     m.rows.observeField("rowItemSelected", "onRowSelected")
     m.epList.observeField("itemSelected", "onEpisodeSelected")
+    m.epList.observeField("itemFocused", "onEpisodeFocused")
     m.video.observeField("state", "onVideoState")
     m.video.notificationInterval = 5
     m.video.observeField("position", "onVideoPosition")
@@ -243,6 +245,7 @@ sub openTitle(tid as String)
     end if
     m.openTitleId = tid
     m.epTitle.text = t.name
+    m.epInfo.text = titleBlurb(t)
     m.epPoster.uri = ""
     if t.poster <> invalid then m.epPoster.uri = t.poster
     fillEpisodes()
@@ -283,6 +286,33 @@ sub fillEpisodes()
     end for
     m.epList.content = content
 end sub
+
+' Under the list: the focused episode's summary, or the show's description and genres.
+sub onEpisodeFocused()
+    t = m.titles[m.openTitleId]
+    if t = invalid then return
+    i = m.epList.itemFocused
+    text = ""
+    if i >= 0 and i < t.videos.Count()
+        d = t.videos[i].description
+        if d <> invalid then text = d
+    end if
+    if text = "" then text = titleBlurb(t)
+    m.epInfo.text = text
+end sub
+
+function titleBlurb(t as Object) as String
+    text = ""
+    if t.genres <> invalid and t.genres.Count() > 0
+        for each g in t.genres
+            if text <> "" then text = text + ", "
+            text = text + g
+        end for
+        text = text + ". "
+    end if
+    if t.description <> invalid then text = text + t.description
+    return text
+end function
 
 sub onEpisodeSelected()
     t = m.titles[m.openTitleId]

@@ -24,6 +24,8 @@ foreach ($videos as $v) {
     $groups[$v['group']][] = $v;
 }
 $bytes = array_sum(array_column($videos, 'size'));
+$info = title_info($t);
+$epInfo = episode_info($t);
 
 page_top($t['name'], ['active' => $t['section']]);
 ?>
@@ -37,6 +39,13 @@ page_top($t['name'], ['active' => $t['section']]);
         · <?= h(nice_size($bytes)) ?> · added <?= h(nice_date($t['added']) ?? '') ?>
       </p>
 
+      <?php if ($info['genres']): ?>
+      <p class="genres"><?php foreach ($info['genres'] as $g): ?><a class="genre" href="<?= h(link_to('section.php', ['s' => $t['section'], 'g' => $g])) ?>"><?= h($g) ?></a><?php endforeach; ?></p>
+      <?php endif; ?>
+      <?php if ($info['summary'] !== ''): ?>
+      <div class="summary"><?php foreach (explode("\n\n", $info['summary']) as $para): ?><p><?= nl2br(h($para)) ?></p><?php endforeach; ?></div>
+      <?php endif; ?>
+
       <div class="play-row">
         <?php if ($playable): ?>
         <a class="btn btn-play" href="<?= h(link_to('watch.php', ['v' => $playable[0]['id']])) ?>" data-play-next><?= play_icon() ?><span>Play<?= count($videos) > 1 ? ' from the start' : '' ?></span></a>
@@ -44,7 +53,7 @@ page_top($t['name'], ['active' => $t['section']]);
         <p class="note">This title hasn’t been converted for the web yet, so it can’t play here. Once the conversion script has made .mp4 copies, it will.</p>
         <?php endif; ?>
         <?php if (is_owner()): ?>
-        <a class="btn btn-quiet" href="<?= h(link_to('art.php', ['t' => $t['id']])) ?>">Change cover art</a>
+        <a class="btn btn-quiet" href="<?= h(link_to('art.php', ['t' => $t['id']])) ?>">Change details</a>
         <?php endif; ?>
         <?php if (is_owner() && $t['folder']): ?>
         <a class="btn btn-quiet" href="<?= h(dropbox_web_url($t['folder'])) ?>" target="_blank" rel="noopener">Open folder in Dropbox</a>
@@ -52,7 +61,7 @@ page_top($t['name'], ['active' => $t['section']]);
       </div>
 
       <?php if ($credit = art_credit($t)): ?>
-      <p class="art-credit">Cover art: <a href="<?= h($credit['link']) ?>" target="_blank" rel="noopener"><?= h($credit['label']) ?></a></p>
+      <p class="art-credit"><?= h($credit['what']) ?>: <a href="<?= h($credit['link']) ?>" target="_blank" rel="noopener"><?= h($credit['label']) ?></a></p>
       <?php endif; ?>
 
       <?php if (count($videos) > 1 || !$videos[0]['playable']): ?>
@@ -60,7 +69,7 @@ page_top($t['name'], ['active' => $t['section']]);
       <section class="ep-group">
         <?php if ($label !== '' || count($groups) > 1): ?><h2><?= h($label !== '' ? $label : 'Other videos') ?></h2><?php endif; ?>
         <ol class="episodes">
-          <?php foreach ($vs as $v): ?><li><?= episode_row($v, $t) ?></li><?php endforeach; ?>
+          <?php foreach ($vs as $v): ?><li><?= episode_row($v, $t, false, $epInfo[$v['id']] ?? null) ?></li><?php endforeach; ?>
         </ol>
       </section>
       <?php endforeach; ?>

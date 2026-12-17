@@ -358,7 +358,7 @@ function page_bottom(array $scripts = []): void
   <?php if (cfg('cover_art_lookup', true)): ?>
   <p class="credits">
     <?php if (tmdb_enabled() && is_file(APP_ROOT . '/assets/tmdb-logo.svg')): ?><a href="https://www.themoviedb.org/" rel="noopener"><img class="tmdb-logo" src="assets/tmdb-logo.svg" alt="TMDB" width="90" height="12"></a><?php endif; ?>
-    <?php if (tmdb_enabled()): ?>Some cover art comes from <a href="https://www.themoviedb.org/" rel="noopener">TMDB</a> and <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>. <?= h(TMDB_NOTICE) ?><?php else: ?>Some cover art comes from <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>.<?php endif; ?>
+    <?php if (tmdb_enabled()): ?>Descriptions, genres and some cover art come from <a href="https://www.themoviedb.org/" rel="noopener">TMDB</a> and <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>. <?= h(TMDB_NOTICE) ?><?php else: ?>Descriptions, genres and some cover art come from <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>.<?php endif; ?>
   </p>
   <?php endif; ?>
 </footer>
@@ -385,10 +385,15 @@ function not_ready_page(): void
 }
 
 /** One video in an episode list. Videos browsers can't play are listed but not linked. */
-function episode_row(array $v, ?array $t, bool $withTitle = false): string
+function episode_row(array $v, ?array $t, bool $withTitle = false, ?array $info = null): string
 {
     $num = $v['episode'] !== null ? (string) $v['episode'] : '';
-    $label = h($v['name']);
+    // "Episode 3" gives way to the real name when the TV listings have it.
+    $name = $info && $info['name'] !== '' && is_generic_episode_name((string) $v['name']) ? $info['name'] : $v['name'];
+    $label = h($name);
+    if ($info && $info['summary'] !== '') {
+        $label .= '<span class="ep-sum">' . h($info['summary']) . '</span>';
+    }
     if ($withTitle && $t) {
         $label = '<span class="ep-show">' . h($t['name']) . ($v['group'] !== '' ? ' · ' . h($v['group']) : '') . '</span>' . $label;
     }
