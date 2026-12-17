@@ -29,6 +29,19 @@ if ($tid !== '' && !$t) {
     http_response_code(404);
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'restore') {
+    if (hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
+        $h = hidden_titles();
+        $rid = (string) ($_POST['t'] ?? '');
+        if (isset($h[$rid])) {
+            set_title_hidden(['id' => $rid, 'name' => '', 'section' => ''], false);
+            header('Location: ' . link_to('art.php', ['show' => 'hidden', 'restored' => $h[$rid]['name']]));
+            exit;
+        }
+    }
+    $error = 'The form expired. Try again.';
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $t) {
     if (!hash_equals($csrf, (string) ($_POST['csrf'] ?? ''))) {
         $error = 'The form expired. Try again.';
@@ -57,6 +70,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $t) {
                         $error = 'That picture couldn’t be downloaded. Try another one.';
                     }
                     break;
+                case 'hide':
+                    set_title_hidden($t, true);
+                    header('Location: ' . link_to('art.php', ['show' => 'hidden', 'hid' => $t['name']]));
+                    exit;
                 case 'none':
                     art_clear($t['id'], 'off', art_query($t), true);
                     $notice = 'Cover art turned off for this title. It shows a plain card unless Dropbox has a picture.';
@@ -136,6 +153,7 @@ page_top($t ? 'Details: ' . $t['name'] : 'Details and cover art', ['class' => 'a
         <div class="btn-row">
           <form method="post"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="t" value="<?= h($t['id']) ?>"><input type="hidden" name="action" value="auto"><button class="btn btn-quiet">Look up automatically</button></form>
           <form method="post"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="t" value="<?= h($t['id']) ?>"><input type="hidden" name="action" value="none"><button class="btn btn-quiet">No cover art</button></form>
+          <form method="post" onsubmit="return confirm('Hide “<?= h(addslashes($t['name'])) ?>” from the library? Nothing is deleted from Dropbox, and you can restore it from the Hidden list.');"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="t" value="<?= h($t['id']) ?>"><input type="hidden" name="action" value="hide"><button class="btn btn-quiet">Remove from library</button></form>
         </div>
       </div>
     </div>
@@ -200,11 +218,27 @@ page_top($t ? 'Details: ' . $t['name'] : 'Details and cover art', ['class' => 'a
     <h1>Details and cover art</h1>
     <p>Each sync looks titles up on TVmaze<?= tmdb_enabled() ? ' and TMDB' : '' ?> and keeps a close match, which gives the title its description, genres and episode summaries, and its cover art when the Dropbox folder has no picture. Check the automatic matches, because a few may be wrong.</p>
     <p class="filter-row">
-      <?php foreach (['missing' => 'No match found', 'auto' => 'Automatic matches to check', 'all' => 'Everything'] as $k => $label): ?>
+      <?php foreach (['missing' => 'No match found', 'auto' => 'Automatic matches to check', 'all' => 'Everything', 'hidden' => 'Removed from library'] as $k => $label): ?>
         <?php if ($k === $filter): ?><strong><?= h($label) ?></strong><?php else: ?><a href="<?= h(link_to('art.php', ['show' => $k])) ?>"><?= h($label) ?></a><?php endif; ?>
       <?php endforeach; ?>
     </p>
-    <?php if (!$rows): ?>
+    <?php if (!empty($_GET['hid'])): ?><p class="flash flash-ok" role="status">“<?= h((string) $_GET['hid']) ?>” is removed from the library. Nothing was deleted from Dropbox. Restore it below if you change your mind.</p><?php endif; ?>
+    <?php if (!empty($_GET['restored'])): ?><p class="flash flash-ok" role="status">“<?= h((string) $_GET['restored']) ?>” is back in the library.</p><?php endif; ?>
+    <?php if ($filter === 'hidden'): $hiddenList = hidden_titles(); ?>
+      <?php if (!$hiddenList): ?>
+        <p>Nothing has been removed.</p>
+      <?php else: ?>
+      <p class="hint">These stay off the site and the Roku, even after syncs. Their files are still in Dropbox.</p>
+      <ul class="art-list">
+        <?php foreach ($hiddenList as $hid => $row): ?>
+        <li>
+          <div class="info"><?= h($row['name']) ?> <span class="hint">(<?= h(section_label((string) $row['section'])) ?>)</span></div>
+          <form method="post"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="t" value="<?= h((string) $hid) ?>"><input type="hidden" name="action" value="restore"><button class="btn btn-quiet">Restore</button></form>
+        </li>
+        <?php endforeach; ?>
+      </ul>
+      <?php endif; ?>
+    <?php elseif (!$rows): ?>
       <p>Nothing here.</p>
     <?php else: ?>
     <ul class="art-list">

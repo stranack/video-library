@@ -675,3 +675,44 @@ function art_note_error(string $tid, string $msg): void
     $entries[$tid]['err_at'] = date('c');
     save_art_entries($entries);
 }
+
+// ---- Hidden titles ------------------------------------------------------------------
+
+/** Titles taken off the site by the owner: id => [name, section, at]. Dropbox is untouched. */
+function hidden_titles(): array
+{
+    return read_json(DATA_DIR . '/hidden.json');
+}
+
+function set_title_hidden(array $t, bool $hide): void
+{
+    $h = hidden_titles();
+    if ($hide) {
+        $h[$t['id']] = ['name' => (string) $t['name'], 'section' => (string) $t['section'], 'at' => date('c')];
+    } else {
+        unset($h[$t['id']]);
+    }
+    write_json(DATA_DIR . '/hidden.json', $h);
+}
+
+/** Leave hidden titles (and their videos) out of the catalogue the site and the Roku see. */
+function apply_hidden(array $d): array
+{
+    $h = hidden_titles();
+    if (!$h) {
+        return $d;
+    }
+    foreach (array_keys($h) as $tid) {
+        if (!isset($d['titles'][$tid])) {
+            continue;
+        }
+        foreach ($d['titles'][$tid]['videos'] as $vid) {
+            unset($d['videos'][$vid]);
+        }
+        unset($d['titles'][$tid]);
+    }
+    foreach ($d['sections'] as $key => $sec) {
+        $d['sections'][$key]['titles'] = array_values(array_filter($sec['titles'], fn($id) => !isset($h[$id])));
+    }
+    return $d;
+}

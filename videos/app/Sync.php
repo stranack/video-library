@@ -123,7 +123,8 @@ final class Sync
                 art_prune(array_column($lib['titles'], 'id'));
                 title_videos([], $lib);
                 $art = art_entries(true);
-                $artQueue = array_values(array_filter($lib['titles'], fn($t) => art_needs_lookup($t, $art[$t['id']] ?? null)));
+                $hidden = hidden_titles();
+                $artQueue = array_values(array_filter($lib['titles'], fn($t) => !isset($hidden[$t['id']]) && art_needs_lookup($t, $art[$t['id']] ?? null)));
                 $summary['art_found'] = $summary['art_none'] = $summary['art_errors'] = 0;
                 $failsInARow = 0;
                 while ($artQueue && microtime(true) - $started < $budgetSeconds) {

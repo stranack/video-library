@@ -54,6 +54,12 @@ page_top($t['name'], ['active' => $t['section']]);
         <?php endif; ?>
         <?php if (is_owner()): ?>
         <a class="btn btn-quiet" href="<?= h(link_to('art.php', ['t' => $t['id']])) ?>">Change details</a>
+        <form method="post" action="art.php" class="inline" onsubmit="return confirm('Remove “<?= h(addslashes($t['name'])) ?>” from the library? Nothing is deleted from Dropbox, and you can restore it from Admin → Review matches → Removed from library.');">
+          <input type="hidden" name="csrf" value="<?= h(hash_hmac('sha256', 'videos-art-form', owner_token())) ?>">
+          <input type="hidden" name="t" value="<?= h($t['id']) ?>">
+          <input type="hidden" name="action" value="hide">
+          <button class="btn btn-quiet">Remove</button>
+        </form>
         <?php endif; ?>
         <?php if (is_owner() && $t['folder']): ?>
         <a class="btn btn-quiet" href="<?= h(dropbox_web_url($t['folder'])) ?>" target="_blank" rel="noopener">Open folder in Dropbox</a>

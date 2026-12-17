@@ -566,3 +566,4 @@ a.genre:hover { color: var(--ink); border-color: var(--muted); }
 @media (max-width: 600px) {
   .ep-off .ep-state { grid-column: 2 / -1; text-align: left; }
 }
+.play-row form.inline { margin: 0; display: contents; }

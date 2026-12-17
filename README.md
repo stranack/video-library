@@ -140,6 +140,10 @@ Only close name matches are kept (and the year must agree when both sides have o
 
 The matches, descriptions and genres are in `data/art.json`, episode lists in `data/meta/`, and the pictures in `posters/art-*.jpg`. The Roku channel shows the description and genres (and each episode's summary) under a show's episode list.
 
+## Removing a title
+
+Signed in as admin, a title's page has a **Remove** button. It takes the title off the site and the Roku, and it stays off after syncs; nothing in Dropbox is touched. **Admin → Review matches → Removed from library** lists removed titles with a **Restore** button. The list is kept in `data/hidden.json`.
+
 ## The Roku channel
 
 The `roku/` folder holds a private Roku channel; [roku/README.md](roku/README.md) explains how to install it. The channel signs in with the site's address and the family password, then uses `api.php`:
