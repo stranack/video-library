@@ -469,3 +469,9 @@ function srt_to_vtt(string $srt): string
     $srt = preg_replace('/(\d{2}:\d{2}:\d{2}),(\d{3})/', '$1.$2', $srt) ?? $srt;
     return "WEBVTT\n\n" . trim($srt) . "\n";
 }
+
+/** A person's name, linking to every title in the library with them. */
+function person_link(string $name): string
+{
+    return '<a href="' . h(link_to('person.php', ['n' => $name])) . '">' . h($name) . '</a>';
+}

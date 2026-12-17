@@ -574,3 +574,4 @@ a.genre:hover { color: var(--ink); border-color: var(--muted); }
 .credits-list dt { color: var(--muted); flex: 0 0 auto; }
 .credits-list dd { margin: 0; }
 .credits-list .role { color: var(--muted); }
+.person-group h2 { font-size: 1.2rem; margin: 28px 0 14px; }
