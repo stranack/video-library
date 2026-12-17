@@ -20,6 +20,17 @@ The originals are kept unless you add --delete-originals. They're then
 deleted only after the new file has been checked, and Dropbox keeps deleted
 files for a while (how long depends on your plan), so you can get them back.
 
+--enhance is for poor-looking videos, best tried on one show with --only.
+It re-encodes with ffmpeg's bwdif (deinterlace, when the source is
+interlaced), hqdn3d (light noise reduction) and unsharp (gentle sharpening).
+It also works on videos that are already .mp4: the original is moved into a
+hidden ".originals" folder beside it (the site ignores hidden folders), and
+the cleaned-up copy takes its place. Videos converted earlier from an .avi,
+.mkv or DVD are redone from that original rather than from the .mp4. Each
+video is enhanced once; a hidden ".enhanced.json" in its folder remembers
+which. It can't add detail the original never had, and it takes about as
+long as a normal conversion.
+
 Needs ffmpeg and ffprobe (https://ffmpeg.org; on a Mac, `brew install ffmpeg`).
 
 Options:
@@ -29,6 +40,8 @@ Options:
     --quality N          x264 quality, 18 (better, bigger) to 26 (smaller); default 21
     --only TEXT          only titles whose folder or file name contains TEXT,
                          for example --only "Shakespeare" to try one show first
+    --enhance            also clean up the picture: deinterlace, light noise
+                         reduction and a gentle sharpen (see below)
     --work-dir DIR       where to write files while they're being made
                          (default: your system's temp folder, outside Dropbox,
                          so Dropbox doesn't upload half-made files)
@@ -74,7 +87,15 @@ def duration_of(info):
         return 0.0
 
 
-def plan_command(src, dest, info, quality, is_dvd):
+# --enhance: denoise lightly, then sharpen gently. Kept mild on purpose: strong
+# settings smear faces and make grain crawl.
+ENHANCE_DENOISE = 'hqdn3d=2:1.5:4:3'
+ENHANCE_SHARPEN = 'unsharp=5:5:0.6:5:5:0'
+ENHANCED_LIST = '.enhanced.json'
+ORIGINALS_DIR = '.originals'
+
+
+def plan_command(src, dest, info, quality, is_dvd, enhance=False):
     """The ffmpeg command: copy what's already web-friendly, re-encode the rest."""
     streams = info.get('streams', [])
     video = next((s for s in streams if s.get('codec_type') == 'video' and s.get('disposition', {}).get('attached_pic') != 1), None)
@@ -94,16 +115,22 @@ def plan_command(src, dest, info, quality, is_dvd):
     if audio is not None:
         cmd += ['-map', '0:a:0']
 
-    if v_ok and not interlaced:
+    if v_ok and not interlaced and not enhance:
         cmd += ['-c:v', 'copy']
         how = 'copying the picture'
     else:
-        vf = ['yadif'] if interlaced else []
+        vf = []
+        if interlaced:
+            vf.append('bwdif' if enhance else 'yadif')
+        if enhance:
+            vf.append(ENHANCE_DENOISE)
         # Square pixels and even sizes, which every player handles.
-        vf.append("scale='trunc(iw*sar/2)*2':'trunc(ih/2)*2',setsar=1")
+        vf.append("scale='trunc(iw*sar/2)*2':'trunc(ih/2)*2':flags=lanczos,setsar=1")
+        if enhance:
+            vf.append(ENHANCE_SHARPEN)
         cmd += ['-vf', ','.join(vf), '-c:v', 'libx264', '-preset', 'medium', '-crf', str(quality),
                 '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-level', '4.1']
-        how = 're-encoding the picture'
+        how = 're-encoding and cleaning up the picture' if enhance else 're-encoding the picture'
     if audio is not None:
         if a_ok and audio.get('codec_name') == 'aac':
             cmd += ['-c:a', 'copy']
@@ -130,10 +157,26 @@ def make_poster(video, dest, seconds):
     return r.returncode == 0 and dest.exists()
 
 
-def find_jobs(root):
-    """Files and DVD title sets under root that need an .mp4."""
+def enhanced_names(folder):
+    """Names of the videos in folder that --enhance has already done."""
+    f = folder / ENHANCED_LIST
+    try:
+        return set(json.loads(f.read_text()))
+    except Exception:
+        return set()
+
+
+def remember_enhanced(dest):
+    names = enhanced_names(dest.parent)
+    names.add(dest.name)
+    (dest.parent / ENHANCED_LIST).write_text(json.dumps(sorted(names), indent=1))
+
+
+def find_jobs(root, enhance=False):
+    """Files and DVD title sets under root that need an .mp4 (or, with enhance, a cleaned-up one)."""
     jobs = []
     dvd = {}
+    sources = set()  # .mp4 files that were made from another original
     for path in sorted(root.rglob('*')):
         if not path.is_file() or hidden(path, root):
             continue
@@ -145,14 +188,25 @@ def find_jobs(root):
             continue
         if ext in CONVERT_EXTS:
             dest = path.with_suffix('.mp4')
-            if not any(path.with_suffix(e).exists() for e in PLAYABLE_EXTS):
-                jobs.append({'src': [path], 'dest': dest, 'dvd': False, 'size': path.stat().st_size})
+            have = any(path.with_suffix(e).exists() for e in PLAYABLE_EXTS)
+            if have:
+                sources.add(dest)
+            if not have or (enhance and dest.exists() and dest.name not in enhanced_names(path.parent)):
+                jobs.append({'src': [path], 'dest': dest, 'dvd': False, 'size': path.stat().st_size, 'replace': False})
     for (folder, n), parts in sorted(dvd.items()):
         parts.sort(key=lambda p: int(VTS_RE.match(p.name).group(2)))
         size = sum(p.stat().st_size for p in parts)
         dest = folder / ('VTS_%s.mp4' % n)
-        if size >= MIN_DVD_SET_BYTES and not dest.exists():
-            jobs.append({'src': parts, 'dest': dest, 'dvd': True, 'size': size})
+        sources.add(dest)
+        if size >= MIN_DVD_SET_BYTES and (not dest.exists() or (enhance and dest.name not in enhanced_names(folder))):
+            jobs.append({'src': parts, 'dest': dest, 'dvd': True, 'size': size, 'replace': False})
+    if enhance:
+        # Videos that were .mp4 (or .m4v, .mov) from the start: the original goes to .originals/.
+        for path in sorted(root.rglob('*')):
+            if (path.is_file() and not hidden(path, root) and path.suffix.lower() in PLAYABLE_EXTS
+                    and path.with_suffix('.mp4') not in sources and path.name not in enhanced_names(path.parent)
+                    and not (path.parent / ORIGINALS_DIR / path.name).exists()):
+                jobs.append({'src': [path], 'dest': path.with_suffix('.mp4'), 'dvd': False, 'size': path.stat().st_size, 'replace': True})
     return jobs
 
 
@@ -187,6 +241,7 @@ def main():
     ap.add_argument('--no-posters', action='store_true')
     ap.add_argument('--quality', type=int, default=21)
     ap.add_argument('--only', default='')
+    ap.add_argument('--enhance', action='store_true')
     ap.add_argument('--work-dir', type=Path, default=Path(tempfile.gettempdir()))
     args = ap.parse_args()
 
@@ -208,14 +263,15 @@ def main():
         # The title is the first folder (or the file) inside the section folder.
         return not only or only in path.relative_to(root).parts[0].lower()
 
-    jobs = [(r, j) for r in roots for j in find_jobs(r) if wanted(r, j['src'][0])]
+    jobs = [(r, j) for r in roots for j in find_jobs(r, args.enhance) if wanted(r, j['src'][0])]
     total = sum(j['size'] for _, j in jobs)
-    print('%d videos to convert (%s of originals).' % (len(jobs), gb(total)))
+    print('%d videos to %s (%s of originals).' % (len(jobs), 'convert or clean up' if args.enhance else 'convert', gb(total)))
     if args.dry_run:
         for root, j in jobs:
             src = j['src'][0]
             label = '%s (%d DVD files)' % (src.parent.relative_to(root), len(j['src'])) if j['dvd'] else str(src.relative_to(root))
-            print('  %s/%s -> %s' % (root.name, label, j['dest'].name))
+            note = ' (original kept in %s/)' % ORIGINALS_DIR if j['replace'] else (' (redone from the original)' if args.enhance and j['dest'].exists() else '')
+            print('  %s/%s -> %s%s' % (root.name, label, j['dest'].name, note))
         if not args.no_posters:
             posters = [p for r in roots for p in find_poster_jobs(r) if wanted(r, p[1])]
             print('%d posters to make.' % len(posters))
@@ -233,7 +289,7 @@ def main():
         tmp = args.work_dir / ('convert-%d-%s' % (os.getpid(), j['dest'].name))
         try:
             info = probe(inp)
-            cmd, how = plan_command(inp, str(tmp), info, args.quality, j['dvd'])
+            cmd, how = plan_command(inp, str(tmp), info, args.quality, j['dvd'], args.enhance)
             print('  %s...' % how)
             if subprocess.run(cmd).returncode != 0 or not tmp.exists():
                 raise RuntimeError('ffmpeg failed')
@@ -252,10 +308,22 @@ def main():
                 srt = j['dest'].with_suffix('.srt')
                 if not srt.exists() and extract_subtitles(str(src), info, srt):
                     print('  saved subtitles to %s' % srt.name)
+            if j['replace']:
+                # The .mp4 being cleaned up is itself the original: keep it in .originals/
+                # (unless --delete-originals), then put the new one in its place.
+                if args.delete_originals:
+                    src.unlink()
+                else:
+                    keep = src.parent / ORIGINALS_DIR
+                    keep.mkdir(exist_ok=True)
+                    shutil.move(str(src), str(keep / src.name))
+                    print('  original moved to %s/%s' % (ORIGINALS_DIR, src.name))
             shutil.move(str(tmp), str(j['dest']))
+            if args.enhance:
+                remember_enhanced(j['dest'])
             print('  done: %s (%s)' % (j['dest'].name, gb(j['dest'].stat().st_size)))
             done += 1
-            if args.delete_originals:
+            if args.delete_originals and not j['replace']:
                 for p in j['src']:
                     p.unlink()
                 print('  deleted the original')
