@@ -84,24 +84,11 @@ To make a new one: go to <https://www.dropbox.com/developers/apps>, click **Crea
 
 **By hand**: copy the `videos` folder into your web space as `public_html/videos` (zip it, upload in cPanel's **File Manager**, **Extract**, with **Show Hidden Files** on so the `.htaccess` files come too).
 
-**Or let GitHub do it** (updates go live by themselves after that). This repository is private, so cPanel needs a key to read it. Following [cPanel's guide to private repositories](https://docs.cpanel.net/knowledge-base/web-services/guide-to-git-set-up-access-to-private-repositories/):
+**Or let GitHub do it** (updates go live by themselves after that). The repository is public, so cPanel can read it without a key:
 
-1. In cPanel's **Terminal**, make a key just for this repository:
-   ```
-   mkdir -p ~/.ssh && chmod 700 ~/.ssh
-   ssh-keygen -t rsa -b 4096 -f ~/.ssh/video-library -N "" -C video-library
-   ```
-2. Give it its own name for GitHub, so it can't interfere with other keys, by adding this to `~/.ssh/config` (permissions 0600):
-   ```
-   Host github.com-videos
-       Hostname github.com
-       IdentityFile ~/.ssh/video-library
-       IdentitiesOnly yes
-   ```
-3. In GitHub, open this repository's **Settings → Deploy keys → Add deploy key**, paste the contents of `~/.ssh/video-library.pub`, and leave **Allow write access** off. Test it in Terminal with `ssh -T git@github.com-videos` (answer `yes` the first time).
-4. In cPanel, open **Git Version Control → Create**, clone `git@github.com-videos:stranack/video-library.git` into `/home3/stranack/repositories/video-library`.
-5. In cPanel, open **Manage API Tokens** and create a token (or reuse the book catalogue's). In this repository on GitHub, add it under **Settings → Secrets and variables → Actions** as `BLUEHOST_CPANEL_API_TOKEN`.
-6. In GitHub, open **Actions → Deploy to Bluehost → Run workflow**. It copies `videos/` to `public_html/videos`.
+1. In cPanel, open **Git Version Control → Create**, turn on **Clone a Repository**, and clone `https://github.com/stranack/video-library.git` into `/home3/stranack/repositories/video-library`.
+2. In cPanel, open **Manage API Tokens** and create a token (or reuse the book catalogue's). In this repository on GitHub, add it under **Settings → Secrets and variables → Actions** as `BLUEHOST_CPANEL_API_TOKEN`.
+3. In GitHub, open **Actions → Deploy to Bluehost → Run workflow**. It copies `videos/` to `public_html/videos`.
 
 The paths are in `.cpanel.yml` and `.github/workflows/deploy.yml`; change them there if yours differ. Deploys never touch `config.php`, `data/` or `posters/`.
 
