@@ -66,7 +66,7 @@ python3 tools/convert_videos.py ~/Dropbox/TV ~/Dropbox/Documentaries ~/Dropbox/M
 
 ## Requirements
 
-- PHP 8.1 or newer with the `curl`, `gd`, `json` and `mbstring` extensions, all standard on shared hosts
+- PHP 8.0 or newer with the `curl`, `gd`, `json` and `mbstring` extensions, all standard on shared hosts
 - Apache or LiteSpeed with `.htaccess` support, which keeps the settings and data folders private
 - A cron job, or a free web cron service, to run the hourly sync
 - https, for the Roku channel and so passwords aren't sent in the clear
