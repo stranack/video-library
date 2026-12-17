@@ -118,6 +118,9 @@ page_top('Admin', ['nav' => $signedIn, 'class' => 'admin']);
         <div><dt>Plays in a browser</dt><dd><?= number_format($stats['playable']) ?> videos<?php if ($stats['needs_conversion']): ?>; <?= number_format($stats['needs_conversion']) ?> still need converting (see below)<?php endif; ?></dd></div>
         <?php endif; ?>
         <div><dt>Posters</dt><dd><?= number_format($posterCount) ?><?php if (!empty($state['pending'])): ?> (<?= (int) $state['pending'] ?> still to fetch)<?php endif; ?><?php if (!empty($state['failed'])): ?>, <?= count($state['failed']) ?> unavailable<?php endif; ?></dd></div>
+        <?php if (cfg('cover_art_lookup', true)): $artAll = art_entries(); $artFound = count(array_filter($artAll, fn($e) => ($e['status'] ?? '') === 'found')); $artNone = count(array_filter($artAll, fn($e) => ($e['status'] ?? '') !== 'found')); ?>
+        <div><dt>Cover art</dt><dd><?= number_format($artFound) ?> looked up<?php if ($artNone): ?>, <?= number_format($artNone) ?> with none found<?php endif; ?><?php if (!empty($state['art_pending'])): ?>, <?= (int) $state['art_pending'] ?> still to look up<?php endif; ?>. TVmaze is on<?= tmdb_enabled() ? ', TMDB is on' : '; TMDB is off until you add <code>tmdb_token</code> to config.php' ?>. <a href="art.php">Review cover art</a></dd></div>
+        <?php endif; ?>
         <div><dt>Last checked</dt><dd><?= !empty($state['last_check']) ? h(date('M j, Y g:i a', strtotime($state['last_check']))) : 'Never' ?></dd></div>
         <div><dt>Library changed</dt><dd><?= !empty($state['last_change']) ? h(date('M j, Y g:i a', strtotime($state['last_change']))) : 'Never' ?></dd></div>
         <?php if (!empty($state['last_error'])): ?><div><dt>Last error</dt><dd class="err"><?= h($state['last_error']) ?></dd></div><?php endif; ?>
@@ -157,14 +160,16 @@ page_top('Admin', ['nav' => $signedIn, 'class' => 'admin']);
       <?php if ($syncResult && ($syncResult['status'] ?? '') !== 'error'): ?>
         <p class="flash flash-ok" role="status">
           <?= $syncResult['status'] === 'busy' ? 'A sync is already running. Wait a minute and try again.' : h(sprintf(
-              '%s%d posters fetched, %d unavailable, %d still to fetch.',
+              '%s%d posters fetched, %d unavailable.%s %d still to do.',
               !empty($syncResult['updated']) ? 'Library updated. ' : 'No changes in the folders. ',
-              $syncResult['posters_fetched'] ?? 0, $syncResult['posters_failed'] ?? 0, $syncResult['pending'] ?? 0
+              $syncResult['posters_fetched'] ?? 0, $syncResult['posters_failed'] ?? 0,
+              isset($syncResult['art_found']) ? sprintf(' Cover art: %d found, %d not found.', $syncResult['art_found'], $syncResult['art_none']) : '',
+              $syncResult['pending'] ?? 0
           )) ?>
         </p>
       <?php endif; ?>
       <?php $more = $syncResult && !empty($syncResult['pending']) && ($syncResult['status'] ?? '') === 'ok'; ?>
-      <p>A sync reads the video folders and fetches new posters. Each click runs for up to 20 seconds<?= $more ? ', and this page keeps going on its own until every poster is in' : '' ?>.</p>
+      <p>A sync reads the video folders, fetches new posters and looks up missing cover art. Each click runs for up to 20 seconds<?= $more ? ', and this page keeps going on its own until every poster is in' : '' ?>.</p>
       <div class="btn-row">
         <form method="post" <?= $more ? 'data-autocontinue' : '' ?>><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="action" value="sync"><button class="btn"><?= $more ? 'Continue sync' : 'Sync now' ?></button></form>
         <form method="post"><input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="action" value="sync-force"><button class="btn btn-quiet">Full refresh</button></form>

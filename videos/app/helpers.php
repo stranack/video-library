@@ -212,14 +212,16 @@ function dropbox_web_url(string $path, bool $preview = false): string
 
 function poster_url(array $t): ?string
 {
-    if (empty($t['poster'])) {
-        return null;
+    // A picture in the Dropbox folder comes first...
+    if (!empty($t['poster']) && is_file(poster_file($t['id']))) {
+        return 'poster.php?t=' . rawurlencode($t['id']) . '&v=' . substr(md5($t['poster']['rev']), 0, 8);
     }
-    $f = poster_file($t['id']);
-    if (!is_file($f)) {
-        return null;
+    // ...then cover art looked up on TVmaze or TMDB.
+    $e = art_entries()[$t['id']] ?? null;
+    if ($e && ($e['status'] ?? '') === 'found' && is_file(art_image_file($t['id']))) {
+        return 'poster.php?t=' . rawurlencode($t['id']) . '&a=1&v=' . substr(md5((string) $e['img']), 0, 8);
     }
-    return 'poster.php?t=' . rawurlencode($t['id']) . '&v=' . substr(md5($t['poster']['rev']), 0, 8);
+    return null;
 }
 
 /** The poster, or a plain coloured card with the name when there isn't one. */
@@ -353,6 +355,12 @@ function page_bottom(array $scripts = []): void
 </main>
 <footer class="foot">
   <p><?= h(cfg('site_title')) ?>.<?php if ($when): ?> Catalogue last updated <?= h($when) ?>.<?php endif; ?></p>
+  <?php if (cfg('cover_art_lookup', true)): ?>
+  <p class="credits">
+    <?php if (tmdb_enabled() && is_file(APP_ROOT . '/assets/tmdb-logo.svg')): ?><a href="https://www.themoviedb.org/" rel="noopener"><img class="tmdb-logo" src="assets/tmdb-logo.svg" alt="TMDB" width="90" height="12"></a><?php endif; ?>
+    <?php if (tmdb_enabled()): ?>Some cover art comes from <a href="https://www.themoviedb.org/" rel="noopener">TMDB</a> and <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>. <?= h(TMDB_NOTICE) ?><?php else: ?>Some cover art comes from <a href="https://www.tvmaze.com/" rel="noopener">TVmaze</a>.<?php endif; ?>
+  </p>
+  <?php endif; ?>
 </footer>
 <script src="assets/site.js?v=<?= asset_version('site.js') ?>" defer></script>
 <?php foreach ($scripts as $s): ?>

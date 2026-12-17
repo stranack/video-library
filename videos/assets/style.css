@@ -530,3 +530,25 @@ a.ep.is-current { background: var(--accent-wash); }
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; }
 }
+
+/* Cover art credits and the cover art page */
+.foot p:not(:last-child) { padding-bottom: 6px; }
+.foot p.credits { padding-top: 0; font-size: 0.8rem; }
+.foot .tmdb-logo { height: 12px; width: auto; vertical-align: middle; margin-right: 6px; }
+.art-credit { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; }
+.art-list { list-style: none; margin: 0; padding: 0; }
+.art-list li { display: flex; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.art-list .thumb { flex: 0 0 48px; width: 48px; height: 72px; overflow: hidden; border-radius: 4px; background: var(--rule); }
+.art-list .thumb img, .art-list .thumb .blank { width: 100%; height: 100%; object-fit: cover; display: block; }
+.art-list .thumb .blank-title, .art-list .thumb .blank-kind { display: none; }
+.art-list .info { flex: 1; min-width: 0; }
+.art-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 18px; margin: 16px 0 0; padding: 0; list-style: none; }
+.art-pick figure { margin: 0; }
+.art-pick img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: var(--rule); display: block; }
+.art-pick figcaption { font-size: 0.85rem; margin: 6px 0; }
+.art-pick .btn { width: 100%; }
+.art-current { display: flex; gap: 18px; align-items: flex-start; }
+.art-current .thumb { flex: 0 0 120px; width: 120px; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 6px; }
+.art-current .thumb img, .art-current .thumb .blank { width: 100%; height: 100%; object-fit: cover; display: block; }
+.filter-row { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 10px; }
+.inline-form input[size="5"] { flex: 0 0 6rem; width: 6rem; }

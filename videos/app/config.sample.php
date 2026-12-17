@@ -50,6 +50,16 @@ return [
     // for example 'America/Toronto'.
     'timezone' => 'UTC',
 
+    // Cover art for titles whose Dropbox folder has no picture of its own
+    // (a poster.jpg, folder.jpg or cover.jpg there always wins). TV shows are
+    // looked up on TVmaze, which needs no key. Films and documentaries need a
+    // free TMDB account: at themoviedb.org, open Settings, then API, and paste
+    // the "API Read Access Token" (or the shorter "API key") here.
+    // TMDB is free for non-commercial use with a credit, which the site's
+    // footer shows. Set cover_art_lookup to false to switch all of this off.
+    'tmdb_token'       => '',
+    'cover_art_lookup' => true,
+
     // Advanced: read the videos from a folder on this server instead of
     // Dropbox (each section's path is then a folder inside this one).
     // Leave empty to use Dropbox.

@@ -24,6 +24,8 @@ $GLOBALS['CONFIG'] = [
     'timezone'             => 'UTC',
     'local_library_path'   => '',
     'data_dir'             => '',
+    'tmdb_token'           => '',
+    'cover_art_lookup'     => true,
 ];
 
 $configFile = APP_DIR . '/config.php';
@@ -48,3 +50,4 @@ require APP_DIR . '/helpers.php';
 require APP_DIR . '/Sources.php';
 require APP_DIR . '/Library.php';
 require APP_DIR . '/Sync.php';
+require APP_DIR . '/Artwork.php';

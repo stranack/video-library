@@ -116,14 +116,39 @@ final class Sync
                     }
                 }
             }
+            $summary['pending'] = count($queue);
+
+            // 4. Cover art from TVmaze / TMDB for titles with no picture in Dropbox.
+            if (cfg('cover_art_lookup', true)) {
+                art_prune(array_column($lib['titles'], 'id'));
+                $art = art_entries(true);
+                $artQueue = array_values(array_filter($lib['titles'], fn($t) => art_needs_lookup($t, $art[$t['id']] ?? null)));
+                $summary['art_found'] = $summary['art_none'] = 0;
+                try {
+                    while ($artQueue && microtime(true) - $started < $budgetSeconds) {
+                        $t = array_shift($artQueue);
+                        $result = art_lookup_title($t);
+                        $summary[$result === 'found' ? 'art_found' : 'art_none']++;
+                        usleep(300000); // stay well inside TVmaze's 20 calls per 10 seconds
+                    }
+                } catch (Throwable $e) {
+                    $this->say('Cover art lookup stopped: ' . $e->getMessage());
+                }
+                $summary['art_pending'] = $state['art_pending'] = count($artQueue);
+                if ($summary['art_found'] || $summary['art_none']) {
+                    $this->say(sprintf('Cover art: %d found, %d not found, %d still to look up.', $summary['art_found'], $summary['art_none'], $summary['art_pending']));
+                }
+                $summary['pending'] += $summary['art_pending'];
+            }
+
             $state['posters'] = $have;
             $state['failed'] = $failed;
-            $state['pending'] = $summary['pending'] = count($queue);
+            $state['pending'] = count($queue);
             $state['title_count'] = count($lib['titles']);
             $state['video_count'] = count($lib['videos']);
             unset($state['last_error']);
             if ($summary['posters_fetched'] || $summary['posters_failed']) {
-                $this->say(sprintf('%d posters fetched, %d unavailable, %d still to fetch.', $summary['posters_fetched'], $summary['posters_failed'], $summary['pending']));
+                $this->say(sprintf('%d posters fetched, %d unavailable, %d still to fetch.', $summary['posters_fetched'], $summary['posters_failed'], count($queue)));
             }
         } catch (Throwable $e) {
             $state['last_error'] = $e->getMessage();

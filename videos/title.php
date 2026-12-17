@@ -43,10 +43,17 @@ page_top($t['name'], ['active' => $t['section']]);
         <?php else: ?>
         <p class="note">This title hasn’t been converted for the web yet, so it can’t play here. Once the conversion script has made .mp4 copies, it will.</p>
         <?php endif; ?>
+        <?php if (is_owner()): ?>
+        <a class="btn btn-quiet" href="<?= h(link_to('art.php', ['t' => $t['id']])) ?>">Change cover art</a>
+        <?php endif; ?>
         <?php if (is_owner() && $t['folder']): ?>
         <a class="btn btn-quiet" href="<?= h(dropbox_web_url($t['folder'])) ?>" target="_blank" rel="noopener">Open folder in Dropbox</a>
         <?php endif; ?>
       </div>
+
+      <?php if ($credit = art_credit($t)): ?>
+      <p class="art-credit">Cover art: <a href="<?= h($credit['link']) ?>" target="_blank" rel="noopener"><?= h($credit['label']) ?></a></p>
+      <?php endif; ?>
 
       <?php if (count($videos) > 1 || !$videos[0]['playable']): ?>
       <?php foreach ($groups as $label => $vs): ?>
