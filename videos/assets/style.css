@@ -587,3 +587,5 @@ a.genre:hover { color: var(--ink); border-color: var(--muted); }
 .rt-badge { display: inline-block; min-width: 3.2em; padding: 2px 8px; border-radius: 999px; font-weight: 700; text-align: center; color: #fff; }
 .rt-badge.fresh { background: #c0392b; }
 .rt-badge.rotten { background: #5a8f29; }
+.rt-score a { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+.rt-score a:hover span:last-child, .rt-score a:hover { text-decoration: underline; }

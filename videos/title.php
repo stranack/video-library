@@ -39,7 +39,7 @@ page_top($t['name'], ['active' => $t['section']]);
         · <?= h(nice_size($bytes)) ?> · added <?= h(nice_date($t['added']) ?? '') ?>
       </p>
       <?php if (($rt = title_rt_score($t)) !== null): ?>
-      <p class="rt-score" title="Rotten Tomatoes critics score, from OMDb"><span class="rt-badge <?= $rt >= 60 ? 'fresh' : 'rotten' ?>"><?= $rt ?>%</span> Rotten Tomatoes</p>
+      <p class="rt-score"><a href="<?= h(title_rt_url($t)) ?>" target="_blank" rel="noopener noreferrer" title="Rotten Tomatoes critics score, from OMDb. Opens Rotten Tomatoes in a new tab."><span class="rt-badge <?= $rt >= 60 ? 'fresh' : 'rotten' ?>"><?= $rt ?>%</span> Rotten Tomatoes</a></p>
       <?php endif; ?>
 
       <?php if (is_owner()): $doneAt = watched_titles()[$t['id']] ?? null; ?>

@@ -59,6 +59,19 @@ function title_rt_score(array $t): ?int
     return (int) $e['rt'];
 }
 
+/**
+ * The title's Rotten Tomatoes page: OMDb's tomatoURL when it gave one,
+ * otherwise a Rotten Tomatoes search for the name.
+ */
+function title_rt_url(array $t): string
+{
+    $url = (string) (art_entries()[$t['id']]['rt_url'] ?? '');
+    if ($url !== '') {
+        return $url;
+    }
+    return 'https://www.rottentomatoes.com/search?search=' . rawurlencode((string) $t['name']);
+}
+
 /** Does this matched title need its score (re)checked? */
 function rt_needs_lookup(?array $e): bool
 {
@@ -67,6 +80,9 @@ function rt_needs_lookup(?array $e): bool
     }
     if (!empty($e['rt_err_at']) && strtotime((string) $e['rt_err_at']) > time() - 86400) {
         return false;
+    }
+    if (isset($e['rt']) && !array_key_exists('rt_url', $e)) {
+        return true; // scored before links were kept: ask once more for the page address
     }
     return empty($e['rt_at']) || strtotime((string) $e['rt_at']) < time() - RT_REFRESH_DAYS * 86400;
 }
@@ -90,12 +106,14 @@ function art_imdb_id(array $e): string
 
 /**
  * Ask OMDb for one IMDb ID's Rotten Tomatoes score.
- * @return array{0:string, 1:?int} ['ok', score|null], ['limit', null] or ['key', null]
+ * tomatoes=true asks OMDb for its extra Rotten Tomatoes fields; of those only
+ * tomatoURL is still filled in (OMDb-API issue #102), the score is in Ratings.
+ * @return array{0:string, 1:?int, 2:string} ['ok', score|null, page url or ''], ['limit', null, ''] or ['key', null, '']
  */
 function omdb_rt_lookup(string $imdbId): array
 {
     $url = (string) (cfg('_art_hosts', [])['omdb'] ?? 'https://www.omdbapi.com/');
-    $url .= '?' . http_build_query(['i' => $imdbId, 'apikey' => trim((string) cfg('omdb_key', ''))]);
+    $url .= '?' . http_build_query(['i' => $imdbId, 'tomatoes' => 'true', 'apikey' => trim((string) cfg('omdb_key', ''))]);
     [$status, $body] = http_get($url);
     $data = json_decode($body, true);
     if (!is_array($data)) {
@@ -106,21 +124,23 @@ function omdb_rt_lookup(string $imdbId): array
         $err = (string) ($data['Error'] ?? '');
         if (stripos($err, 'limit') !== false) {
             omdb_count_request(true);
-            return ['limit', null];
+            return ['limit', null, ''];
         }
         omdb_count_request();
         if (stripos($err, 'key') !== false) {
-            return ['key', null];
+            return ['key', null, ''];
         }
-        return ['ok', null]; // e.g. not found: no score
+        return ['ok', null, '']; // e.g. not found: no score
     }
     omdb_count_request();
+    $page = trim((string) ($data['tomatoURL'] ?? ''));
+    $page = preg_match('~^https?://(www\.)?rottentomatoes\.com/[^\s"<>]+$~i', $page) ? preg_replace('~^http://~i', 'https://', $page) : '';
     foreach ((array) ($data['Ratings'] ?? []) as $r) {
         if (is_array($r) && ($r['Source'] ?? '') === 'Rotten Tomatoes' && preg_match('/^(\d{1,3})%$/', trim((string) ($r['Value'] ?? '')), $m)) {
-            return ['ok', min(100, (int) $m[1])];
+            return ['ok', min(100, (int) $m[1]), $page];
         }
     }
-    return ['ok', null];
+    return ['ok', null, $page];
 }
 
 /**
@@ -149,8 +169,9 @@ function rt_update(array $titles, float $deadline): array
             // A match with no IMDb ID is asked again each refresh, in case one has been added since.
             $imdb = (string) ($e['imdb_id'] ?? '') !== '' ? (string) $e['imdb_id'] : art_imdb_id($e);
             $score = null;
+            $page = '';
             if ($imdb !== '') {
-                [$res, $score] = omdb_rt_lookup($imdb);
+                [$res, $score, $page] = omdb_rt_lookup($imdb);
                 if ($res === 'limit') {
                     $note = 'Rotten Tomatoes: daily OMDb limit reached; it carries on tomorrow.';
                     break;
@@ -168,6 +189,7 @@ function rt_update(array $titles, float $deadline): array
             if (isset($entries[$tid])) {
                 $entries[$tid]['imdb_id'] = $imdb;
                 $entries[$tid]['rt'] = $score;
+                $entries[$tid]['rt_url'] = $page;
                 $entries[$tid]['rt_at'] = date('c');
                 unset($entries[$tid]['rt_error'], $entries[$tid]['rt_err_at']);
                 save_art_entries($entries);
