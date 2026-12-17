@@ -919,6 +919,13 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             end if
         end if
         if m.catalogue <> invalid
+            ' The website's section tabs: each opens that section's full page of posters.
+            for each sec in m.catalogue.sections
+                if sec.titles.Count() > 0
+                    m.optionKeys.Push("sec:" + sec.key)
+                    labels.Push(sec.label)
+                end if
+            end for
             m.optionKeys.Append(["search", "genres"])
             labels.Append(["Search", "Browse by genre"])
             if m.owner
@@ -945,7 +952,11 @@ sub onOptions()
     d = m.top.dialog
     choice = m.optionKeys[d.buttonSelected]
     d.close = true
-    if Left(choice, 5) = "sort-" or Left(choice, 5) = "grid-"
+    if Left(choice, 4) = "sec:"
+        m.stack = []
+        m.rows.visible = false
+        openGrid(Mid(choice, 5), "")
+    else if Left(choice, 5) = "sort-" or Left(choice, 5) = "grid-"
         changeGrid(choice)
     else if choice = "search"
         askSearch()

@@ -25,7 +25,7 @@ A Roku in developer mode holds one sideloaded channel at a time; installing anot
 
 The channel follows the website, so it gets the same features.
 
-- The first card on each shelf, **See all**, opens the whole section as a full page of posters (8 across, 3 rows at a time). There, **\*** sorts A to Z or by recently added, picks a genre, and (signed in as admin) shows only titles not watched yet. **Browse by genre** in the options menu opens the same kind of page.
+- The first card on each shelf, **See all**, opens the whole section as a full page of posters (8 across, 3 rows at a time). There, **\*** sorts A to Z or by recently added, picks a genre, and (signed in as admin) shows only titles not watched yet. The options menu (**\***) also lists **Movies**, **TV** and **Documentaries** to jump straight to a section's page, and **Browse by genre** opens the same kind of page for a genre.
 - **OK** on a poster opens the title's page: its year, Rotten Tomatoes score (when it has one), description, genres, director and cast, and its videos (a film has one **Play** line). Picking a video plays it.
 - Below the videos, **More with …** lists every title with that person, as on the website's person pages.
 - **Back** goes back one step: from the player, a list or a title page.
