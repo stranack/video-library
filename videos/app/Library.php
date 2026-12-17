@@ -469,7 +469,14 @@ final class Library
             }
             return true;
         };
-        $titles = array_values(array_filter($this->data['titles'], fn($t) => $match($t['name'])));
+        // Titles match on their name, or on the director, creators and cast from TVmaze / TMDB.
+        $titles = array_values(array_filter($this->data['titles'], function ($t) use ($match) {
+            if ($match($t['name'])) {
+                return true;
+            }
+            $i = title_info($t);
+            return $match(implode(' | ', array_merge($i['directors'], $i['creators'], array_column($i['cast'], 'name'))));
+        }));
         usort($titles, fn($a, $b) => strnatcasecmp($a['sort'], $b['sort']));
         $episodes = [];
         foreach ($this->data['videos'] as $v) {

@@ -567,3 +567,10 @@ a.genre:hover { color: var(--ink); border-color: var(--muted); }
   .ep-off .ep-state { grid-column: 2 / -1; text-align: left; }
 }
 .play-row form.inline { margin: 0; display: contents; }
+
+/* Director, creators and cast */
+.credits-list { margin: 12px 0 0; font-size: 0.92rem; }
+.credits-list > div { display: flex; gap: 8px; margin: 2px 0; }
+.credits-list dt { color: var(--muted); flex: 0 0 auto; }
+.credits-list dd { margin: 0; }
+.credits-list .role { color: var(--muted); }

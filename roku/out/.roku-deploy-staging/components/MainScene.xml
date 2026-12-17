@@ -12,7 +12,7 @@
             <Poster id="epPoster" translation="[96,150]" width="400" height="600" loadDisplayMode="scaleToFit" />
             <Label id="epTitle" translation="[560,150]" width="1260" font="font:LargeBoldSystemFont" color="0xe6ebe9ff" />
             <LabelList id="epList" translation="[560,240]" itemSize="[1260,64]" numRows="9" vertFocusAnimationStyle="floatingFocus" color="0xe6ebe9ff" focusedColor="0x131817ff" />
-            <Label id="epInfo" translation="[560,850]" width="1260" height="190" wrap="true" maxLines="4" font="font:SmallSystemFont" color="0x9ba7a4ff" />
+            <Label id="epInfo" translation="[560,850]" width="1260" height="190" wrap="true" font="font:SmallSystemFont" color="0x9ba7a4ff" />
         </Group>
         <Video id="video" width="1920" height="1080" visible="false" />
     </children>

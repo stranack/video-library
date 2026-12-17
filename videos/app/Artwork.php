@@ -515,7 +515,7 @@ function art_credit(array $t): ?array
 
 // ---- Descriptions, genres and episode summaries ---------------------------------
 
-const META_VERSION = 2; // bump to fetch every title's details again
+const META_VERSION = 3; // bump to fetch every title's details again
 
 function meta_file(string $tid): string
 {
@@ -546,7 +546,21 @@ function art_refresh_details(array $t): void
     $summary = '';
     $genres = [];
     $episodes = [];
+    $directors = [];
+    $creators = [];
+    $cast = [];
     if ($e['source'] === 'tvmaze') {
+        // Cast comes in billing order; crew "Creator" entries are the show's creators.
+        foreach (array_slice((array) art_get_json(art_hosts()['tvmaze'] . '/shows/' . $id . '/cast'), 0, 8) as $c) {
+            if (!empty($c['person']['name'])) {
+                $cast[] = ['name' => (string) $c['person']['name'], 'role' => (string) ($c['character']['name'] ?? '')];
+            }
+        }
+        foreach ((array) art_get_json(art_hosts()['tvmaze'] . '/shows/' . $id . '/crew') as $c) {
+            if (($c['type'] ?? '') === 'Creator' && !empty($c['person']['name'])) {
+                $creators[] = (string) $c['person']['name'];
+            }
+        }
         $show = art_get_json(art_hosts()['tvmaze'] . '/shows/' . $id) ?? [];
         $summary = plain_text($show['summary'] ?? '');
         $genres = array_values(array_filter(array_map('strval', (array) ($show['genres'] ?? []))));
@@ -562,6 +576,22 @@ function art_refresh_details(array $t): void
         foreach ((array) ($d['genres'] ?? []) as $g) {
             if (!empty($g['name'])) {
                 $genres[] = (string) $g['name'];
+            }
+        }
+        foreach ((array) ($d['created_by'] ?? []) as $c) {
+            if (!empty($c['name'])) {
+                $creators[] = (string) $c['name'];
+            }
+        }
+        $credits = tmdb_request("/$type/$id/credits", ['language' => 'en-US']) ?? [];
+        $castRows = array_values(array_filter((array) ($credits['cast'] ?? []), fn($c) => is_array($c) && !empty($c['name'])));
+        usort($castRows, fn($a, $b) => ($a['order'] ?? 999) <=> ($b['order'] ?? 999));
+        foreach (array_slice($castRows, 0, 8) as $c) {
+            $cast[] = ['name' => (string) $c['name'], 'role' => (string) ($c['character'] ?? '')];
+        }
+        foreach ((array) ($credits['crew'] ?? []) as $c) {
+            if (is_array($c) && ($c['job'] ?? '') === 'Director' && !empty($c['name'])) {
+                $directors[] = (string) $c['name'];
             }
         }
         if ($type === 'tv') {
@@ -586,6 +616,9 @@ function art_refresh_details(array $t): void
     $entries = art_entries(true);
     $entries[$tid]['summary'] = $summary;
     $entries[$tid]['genres'] = $genres;
+    $entries[$tid]['directors'] = array_values(array_unique($directors));
+    $entries[$tid]['creators'] = array_values(array_unique($creators));
+    $entries[$tid]['cast'] = $cast;
     $entries[$tid]['meta_v'] = META_VERSION;
     unset($entries[$tid]['error'], $entries[$tid]['err_at']);
     save_art_entries($entries);
@@ -596,9 +629,15 @@ function title_info(array $t): array
 {
     $e = art_entries()[$t['id']] ?? null;
     if (!$e || ($e['status'] ?? '') !== 'found') {
-        return ['summary' => '', 'genres' => []];
+        return ['summary' => '', 'genres' => [], 'directors' => [], 'creators' => [], 'cast' => []];
     }
-    return ['summary' => (string) ($e['summary'] ?? ''), 'genres' => (array) ($e['genres'] ?? [])];
+    return [
+        'summary'   => (string) ($e['summary'] ?? ''),
+        'genres'    => (array) ($e['genres'] ?? []),
+        'directors' => (array) ($e['directors'] ?? []),
+        'creators'  => (array) ($e['creators'] ?? []),
+        'cast'      => (array) ($e['cast'] ?? []),
+    ];
 }
 
 function is_generic_episode_name(string $name): bool

@@ -42,6 +42,13 @@ page_top($t['name'], ['active' => $t['section']]);
       <?php if ($info['genres']): ?>
       <p class="genres"><?php foreach ($info['genres'] as $g): ?><a class="genre" href="<?= h(link_to('section.php', ['s' => $t['section'], 'g' => $g])) ?>"><?= h($g) ?></a><?php endforeach; ?></p>
       <?php endif; ?>
+      <?php if ($info['directors'] || $info['creators'] || $info['cast']): ?>
+      <dl class="credits-list">
+        <?php if ($info['directors']): ?><div><dt>Directed by</dt><dd><?= h(implode(', ', array_slice($info['directors'], 0, 4))) ?></dd></div><?php endif; ?>
+        <?php if ($info['creators']): ?><div><dt>Created by</dt><dd><?= h(implode(', ', array_slice($info['creators'], 0, 4))) ?></dd></div><?php endif; ?>
+        <?php if ($info['cast']): ?><div><dt>Starring</dt><dd><?= implode(', ', array_map(fn($c) => h($c['name']) . ($c['role'] !== '' ? ' <span class="role">(' . h($c['role']) . ')</span>' : ''), array_slice($info['cast'], 0, 6))) ?></dd></div><?php endif; ?>
+      </dl>
+      <?php endif; ?>
       <?php if ($info['summary'] !== ''): ?>
       <div class="summary"><?php foreach (explode("\n\n", $info['summary']) as $para): ?><p><?= nl2br(h($para)) ?></p><?php endforeach; ?></div>
       <?php endif; ?>

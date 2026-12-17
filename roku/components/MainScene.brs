@@ -310,8 +310,20 @@ function titleBlurb(t as Object) as String
         end for
         text = text + ". "
     end if
+    text = text + joinNames("Directed by ", t.directors) + joinNames("Created by ", t.creators) + joinNames("Starring ", t.cast)
     if t.description <> invalid then text = text + t.description
     return text
+end function
+
+' "Starring A, B, C. " or "" when there's nobody.
+function joinNames(label as String, names as Dynamic) as String
+    if names = invalid or names.Count() = 0 then return ""
+    s = ""
+    for each n in names
+        if s <> "" then s = s + ", "
+        s = s + n
+    end for
+    return label + s + ". "
 end function
 
 sub onEpisodeSelected()

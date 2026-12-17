@@ -15,7 +15,7 @@ The site only reads Dropbox. It never changes, moves or deletes anything there.
 - Search across titles and episode names
 - Light and dark themes, and layouts that work on a phone
 - An admin page to connect Dropbox, run a sync, and see which videos still need converting
-- Descriptions, genres (with a genre filter on each section) and episode summaries from TVmaze and TMDB, plus cover art for titles without a picture in Dropbox, with a page to fix wrong matches
+- Descriptions, genres (with a genre filter on each section), director, creators, main cast (searchable) and episode summaries from TVmaze and TMDB, plus cover art for titles without a picture in Dropbox, with a page to fix wrong matches
 - A JSON interface (`api.php`) for the Roku channel
 
 What's been watched is remembered in each browser, so each person's phone or laptop keeps its own place.
