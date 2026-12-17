@@ -27,6 +27,8 @@ Options:
     --delete-originals   delete each original once its .mp4 checks out
     --no-posters         don't make poster.jpg files
     --quality N          x264 quality, 18 (better, bigger) to 26 (smaller); default 21
+    --only TEXT          only titles whose folder or file name contains TEXT,
+                         for example --only "Shakespeare" to try one show first
     --work-dir DIR       where to write files while they're being made
                          (default: your system's temp folder, outside Dropbox,
                          so Dropbox doesn't upload half-made files)
@@ -184,6 +186,7 @@ def main():
     ap.add_argument('--delete-originals', action='store_true')
     ap.add_argument('--no-posters', action='store_true')
     ap.add_argument('--quality', type=int, default=21)
+    ap.add_argument('--only', default='')
     ap.add_argument('--work-dir', type=Path, default=Path(tempfile.gettempdir()))
     args = ap.parse_args()
 
@@ -199,7 +202,13 @@ def main():
             sys.exit('Not a folder: %s' % f)
         roots.append(f)
 
-    jobs = [(r, j) for r in roots for j in find_jobs(r)]
+    only = args.only.lower()
+
+    def wanted(root, path):
+        # The title is the first folder (or the file) inside the section folder.
+        return not only or only in path.relative_to(root).parts[0].lower()
+
+    jobs = [(r, j) for r in roots for j in find_jobs(r) if wanted(r, j['src'][0])]
     total = sum(j['size'] for _, j in jobs)
     print('%d videos to convert (%s of originals).' % (len(jobs), gb(total)))
     if args.dry_run:
@@ -208,7 +217,7 @@ def main():
             label = '%s (%d DVD files)' % (src.parent.relative_to(root), len(j['src'])) if j['dvd'] else str(src.relative_to(root))
             print('  %s/%s -> %s' % (root.name, label, j['dest'].name))
         if not args.no_posters:
-            posters = [p for r in roots for p in find_poster_jobs(r)]
+            posters = [p for r in roots for p in find_poster_jobs(r) if wanted(r, p[1])]
             print('%d posters to make.' % len(posters))
             for video, dest in posters:
                 print('  %s' % dest)
@@ -263,6 +272,8 @@ def main():
         made = 0
         for root in roots:
             for video, dest in find_poster_jobs(root):
+                if not wanted(root, dest):
+                    continue
                 try:
                     secs = duration_of(probe(str(video)))
                 except Exception:
