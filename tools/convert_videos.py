@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""
+r"""
 Make web-playable .mp4 copies of videos that browsers (and Roku) can't play.
 
 Run it on your own computer, on the Dropbox folders the video site reads:
 
     python3 convert_videos.py ~/Dropbox/TV ~/Dropbox/Documentaries ~/Dropbox/Movies
+
+On Windows (PowerShell), the same with py and your Dropbox folder:
+
+    py convert_videos.py "$HOME\Dropbox\TV" "$HOME\Dropbox\Documentaries"
 
 For every .avi, .mkv, .wmv, .mpg, .flv (and similar) file, and every DVD
 folder (VIDEO_TS with VTS_01_1.VOB and so on), it writes an .mp4 with H.264
@@ -31,7 +35,8 @@ video is enhanced once; a hidden ".enhanced.json" in its folder remembers
 which. It can't add detail the original never had, and it takes about as
 long as a normal conversion.
 
-Needs ffmpeg and ffprobe (https://ffmpeg.org; on a Mac, `brew install ffmpeg`).
+Needs Python 3.8 or later, and ffmpeg and ffprobe (https://ffmpeg.org; on a
+Mac, `brew install ffmpeg`; on Windows, `winget install Gyan.FFmpeg`).
 
 Options:
     --dry-run            list what would be done, change nothing
@@ -234,6 +239,12 @@ def gb(n):
 
 
 def main():
+    # Windows consoles can choke on accented file names; show a ? instead of stopping.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors='replace')
+        except Exception:
+            pass
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[1], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('folders', nargs='+', type=Path, help='section folders, such as ~/Dropbox/TV')
     ap.add_argument('--dry-run', action='store_true')
@@ -248,7 +259,8 @@ def main():
     if not args.dry_run:
         for tool in ('ffmpeg', 'ffprobe'):
             if shutil.which(tool) is None:
-                sys.exit('%s was not found. Install ffmpeg first (https://ffmpeg.org; on a Mac: brew install ffmpeg).' % tool)
+                sys.exit('%s was not found. Install ffmpeg first (https://ffmpeg.org; on a Mac: brew install ffmpeg; '
+                         'on Windows: winget install Gyan.FFmpeg, then open a new terminal).' % tool)
 
     roots = []
     for f in args.folders:
