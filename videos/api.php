@@ -2,12 +2,16 @@
 /*
  * A small JSON interface for the Roku channel (or any other player).
  *
- *   POST api.php?action=login      password=...   → {"key": "..."}
+ *   POST api.php?action=login      password=...   → {"key": "...", "owner": bool}
  *   GET  api.php?action=catalogue  (key)          → sections, titles and playable videos
  *   GET  api.php?action=stream&v=ID (key)         → {"url": "..."} to play, valid for hours
+ *   POST api.php?action=watched    t=ID&watched=1|0 (admin key) → mark a title watched or not
+ *   POST api.php?action=hide       t=ID           (admin key) → remove a title from the library
  *
  * The key goes in an X-Video-Key header or a key=... parameter. It is made
  * from the family password, so changing the password signs the Roku out too.
+ * Signing in with the admin password instead gives the admin key (header
+ * only), which also allows the watched marks and removing titles.
  */
 declare(strict_types=1);
 require __DIR__ . '/app/bootstrap.php';
@@ -19,8 +23,11 @@ if ($action === 'login') {
         json_out(['error' => 'Use POST.'], 405);
     }
     $typed = (string) ($_POST['password'] ?? '');
+    if (admin_password_usable() && hash_equals((string) cfg('admin_password'), $typed)) {
+        json_out(['key' => owner_token(), 'owner' => true, 'site' => (string) cfg('site_title')]);
+    }
     if (family_password_usable() && hash_equals((string) cfg('family_password'), $typed)) {
-        json_out(['key' => family_token(), 'site' => (string) cfg('site_title')]);
+        json_out(['key' => family_token(), 'owner' => false, 'site' => (string) cfg('site_title')]);
     }
     failed_attempt_pause();
     json_out(['error' => 'That password isn’t right.'], 403);
@@ -35,7 +42,7 @@ if (!$lib) {
 if ($action === 'catalogue') {
     $base = site_base_url();
     $key = family_token();
-    $out = ['site' => (string) cfg('site_title'), 'updated' => $lib->data['built'] ?? null, 'sections' => []];
+    $out = ['site' => (string) cfg('site_title'), 'updated' => $lib->data['built'] ?? null, 'owner' => is_owner(), 'sections' => []];
     foreach ($lib->sections() as $skey => $sec) {
         $titles = [];
         foreach ($lib->titlesIn($skey) as $t) {
@@ -67,6 +74,8 @@ if ($action === 'catalogue') {
                 'id'     => $t['id'],
                 'name'   => $t['name'],
                 'year'   => $t['year'],
+                'years'  => title_years($t),
+                'watched' => is_watched($t['id']),
                 'description' => $info['summary'],
                 'genres' => $info['genres'],
                 'directors' => $info['directors'],
@@ -80,6 +89,25 @@ if ($action === 'catalogue') {
         $out['sections'][] = ['key' => (string) $skey, 'label' => $sec['label'], 'titles' => $titles];
     }
     json_out($out);
+}
+
+if ($action === 'watched' || $action === 'hide') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        json_out(['error' => 'Use POST.'], 405);
+    }
+    if (!is_owner()) {
+        json_out(['error' => 'Sign in with the admin password for this.'], 403);
+    }
+    $t = $lib->title((string) ($_POST['t'] ?? ''));
+    if (!$t) {
+        json_out(['error' => 'No such title.'], 404);
+    }
+    if ($action === 'hide') {
+        set_title_hidden($t, true);
+        json_out(['ok' => true]);
+    }
+    set_watched($t['id'], !empty($_POST['watched']), (string) ($_POST['how'] ?? 'manual'));
+    json_out(['ok' => true, 'watched' => isset(watched_titles()[$t['id']])]);
 }
 
 if ($action === 'stream') {

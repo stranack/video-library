@@ -19,6 +19,9 @@ sub init()
     m.lastSave = 0
     m.clock = CreateObject("roTimespan")
     m.mode = "loading"
+    m.stack = []
+    m.owner = false
+    m.openTitleId = ""
     m.current = invalid
     m.retried = false
 
@@ -80,8 +83,8 @@ end sub
 
 sub askPassword(problem as String)
     d = CreateObject("roSGNode", "StandardKeyboardDialog")
-    d.title = "Family password"
-    msg = ["The password you use on the video site."]
+    d.title = "Password"
+    msg = ["The family password, or the admin password to also mark titles watched and remove them."]
     if problem <> "" then msg = [problem]
     d.message = msg
     d.keyboardDomain = "password"
@@ -150,6 +153,7 @@ sub onCatalogue(event as Object)
     m.catalogue = r.data
     if r.data.site <> invalid then m.heading.text = r.data.site
     ' Look-ups for titles and videos by id
+    m.owner = (r.data.owner = true)
     m.titles = {}
     m.videos = {}
     for each sec in r.data.sections
@@ -205,13 +209,17 @@ end sub
 
 function makeItem(t as Object, vid as String) as Object
     item = CreateObject("roSGNode", "ContentNode")
-    item.addFields({ tid: t.id, vid: vid, percent: 0 })
+    ' A full bar under the poster means the admin has marked it watched.
+    pct = 0
+    if t.watched = true then pct = 100
+    item.addFields({ tid: t.id, vid: vid, percent: pct })
     item.title = t.name
     if t.poster <> invalid then item.HDPosterUrl = t.poster
     return item
 end function
 
 sub showHome()
+    m.stack = []
     m.mode = "home"
     showStatus("")
     m.episodes.visible = false
@@ -234,45 +242,92 @@ sub onRowSelected()
     end if
 end sub
 
-' ---- A show's episodes -------------------------------------------------------------
+' ---- Screens: a title's page, and lists (a person, a genre, search results) ------
+' m.stack holds where Back goes: {kind: "title", tid} or {kind: "list", heading, items}.
 
 sub openTitle(tid as String)
-    t = m.titles[tid]
-    if t = invalid then return
-    if t.videos.Count() = 1
-        playVideo(t.videos[0].id)
+    if m.titles[tid] = invalid then return
+    m.stack.Push({ kind: "title", tid: tid })
+    showTop()
+end sub
+
+sub openList(heading as String, items as Object)
+    if items.Count() = 0
+        showMessage(heading, "Nothing found.")
         return
     end if
-    m.openTitleId = tid
-    m.epTitle.text = t.name
-    m.epInfo.text = titleBlurb(t)
-    m.epPoster.uri = ""
-    if t.poster <> invalid then m.epPoster.uri = t.poster
-    fillEpisodes()
+    m.stack.Push({ kind: "list", heading: heading, items: items })
+    showTop()
+end sub
+
+' Show whatever is on top of the stack, or the shelves when it's empty.
+sub showTop()
+    if m.stack.Count() = 0
+        showHome()
+        return
+    end if
+    s = m.stack.Peek()
     m.rows.visible = false
     m.episodes.visible = true
     m.mode = "episodes"
-    ' Start on the first episode not yet finished.
-    first = 0
-    for i = 0 to t.videos.Count() - 1
-        p = m.positions[t.videos[i].id]
-        if p = invalid or p.done <> true
-            first = i
-            exit for
+    if s.kind = "title"
+        t = m.titles[s.tid]
+        if t = invalid
+            m.stack.Pop()
+            showTop()
+            return
         end if
-    end for
-    m.epList.jumpToItem = first
+        m.openTitleId = s.tid
+        heading = t.name
+        if t.years <> invalid and t.years <> "" then heading = heading + "  (" + t.years + ")"
+        if t.watched = true then heading = heading + "  - watched"
+        m.epTitle.text = heading
+        m.epInfo.text = titleBlurb(t)
+        m.epPoster.uri = ""
+        if t.poster <> invalid then m.epPoster.uri = t.poster
+        m.epPoster.visible = true
+        fillEpisodes()
+        ' Start on the first episode not yet finished.
+        first = 0
+        for i = 0 to t.videos.Count() - 1
+            p = m.positions[t.videos[i].id]
+            if p = invalid or p.done <> true
+                first = i
+                exit for
+            end if
+        end for
+        m.epList.jumpToItem = first
+    else
+        m.openTitleId = ""
+        m.epTitle.text = s.heading
+        m.epInfo.text = ""
+        m.epPoster.visible = false
+        content = CreateObject("roSGNode", "ContentNode")
+        m.epItems = s.items
+        for each it in s.items
+            item = content.createChild("ContentNode")
+            item.title = it.label
+        end for
+        m.epList.content = content
+        m.epList.jumpToItem = 0
+    end if
     m.epList.setFocus(true)
 end sub
 
+' A title's list: its videos, then (admin) watched and remove, then its people.
 sub fillEpisodes()
     t = m.titles[m.openTitleId]
     content = CreateObject("roSGNode", "ContentNode")
+    m.epItems = []
     for each v in t.videos
         line = ""
-        if v.group <> "" then line = v.group + " - "
-        if v.episode <> invalid then line = line + v.episode.ToStr() + ". "
-        line = line + v.name
+        if t.videos.Count() = 1
+            line = "Play"
+        else
+            if v.group <> "" then line = v.group + " - "
+            if v.episode <> invalid then line = line + v.episode.ToStr() + ". "
+            line = line + v.name
+        end if
         p = m.positions[v.id]
         if p <> invalid
             if p.done = true
@@ -281,20 +336,43 @@ sub fillEpisodes()
                 line = line + "   (stopped at " + clock(p.t) + ")"
             end if
         end if
+        m.epItems.Push({ kind: "video", vid: v.id, label: line, description: v.description })
+    end for
+    if m.owner
+        if t.watched = true
+            m.epItems.Push({ kind: "watched", value: false, label: "Mark as unwatched" })
+        else
+            m.epItems.Push({ kind: "watched", value: true, label: "Mark as watched" })
+        end if
+    end if
+    seen = {}
+    for each group in [t.directors, t.creators, t.cast]
+        if group <> invalid
+            for each name in group
+                if seen[name] = invalid
+                    seen[name] = true
+                    m.epItems.Push({ kind: "person", name: name, label: "More with " + name })
+                end if
+            end for
+        end if
+    end for
+    if m.owner then m.epItems.Push({ kind: "remove", label: "Remove from library" })
+    for each it in m.epItems
         item = content.createChild("ContentNode")
-        item.title = line
+        item.title = it.label
     end for
     m.epList.content = content
 end sub
 
-' Under the list: the focused episode's summary, or the show's description and genres.
+' Under the list: the focused episode's summary, or the show's description and credits.
 sub onEpisodeFocused()
+    if m.openTitleId = "" or m.epItems = invalid then return
     t = m.titles[m.openTitleId]
     if t = invalid then return
     i = m.epList.itemFocused
     text = ""
-    if i >= 0 and i < t.videos.Count()
-        d = t.videos[i].description
+    if i >= 0 and i < m.epItems.Count()
+        d = m.epItems[i].description
         if d <> invalid then text = d
     end if
     if text = "" then text = titleBlurb(t)
@@ -327,8 +405,194 @@ function joinNames(label as String, names as Dynamic) as String
 end function
 
 sub onEpisodeSelected()
+    i = m.epList.itemSelected
+    if m.epItems = invalid or i < 0 or i >= m.epItems.Count() then return
+    it = m.epItems[i]
+    if it.kind = "video"
+        playVideo(it.vid)
+    else if it.kind = "title"
+        openTitle(it.tid)
+    else if it.kind = "person"
+        openList(it.name, titleItems(titlesWithPerson(it.name)))
+    else if it.kind = "genre"
+        openList(it.name, titleItems(titlesInGenre(it.name)))
+    else if it.kind = "watched"
+        setWatched(m.openTitleId, it.value, "manual")
+    else if it.kind = "remove"
+        confirmRemove()
+    end if
+end sub
+
+' ---- Finding titles (the website's person, genre, search and watched pages) ----
+
+function allTitles() as Object
+    out = []
+    for each sec in m.catalogue.sections
+        for each t in sec.titles
+            out.Push(t)
+        end for
+    end for
+    return out
+end function
+
+function titleItems(list as Object) as Object
+    items = []
+    for each t in list
+        label = t.name
+        if t.year <> invalid then label = label + " (" + t.year.ToStr() + ")"
+        if t.watched = true then label = label + "   (watched)"
+        items.Push({ kind: "title", tid: t.id, label: label })
+    end for
+    return items
+end function
+
+function hasName(names as Dynamic, want as String) as Boolean
+    if names = invalid then return false
+    for each n in names
+        if LCase(n) = want then return true
+    end for
+    return false
+end function
+
+function titlesWithPerson(name as String) as Object
+    want = LCase(name)
+    out = []
+    for each t in allTitles()
+        if hasName(t.directors, want) or hasName(t.creators, want) or hasName(t.cast, want) then out.Push(t)
+    end for
+    return out
+end function
+
+function titlesInGenre(genre as String) as Object
+    out = []
+    for each t in allTitles()
+        if t.genres <> invalid
+            for each g in t.genres
+                if g = genre
+                    out.Push(t)
+                    exit for
+                end if
+            end for
+        end if
+    end for
+    return out
+end function
+
+sub openGenres()
+    counts = {}
+    names = []
+    for each t in allTitles()
+        if t.genres <> invalid
+            for each g in t.genres
+                if counts[g] = invalid
+                    counts[g] = 0
+                    names.Push(g)
+                end if
+                counts[g] = counts[g] + 1
+            end for
+        end if
+    end for
+    names.Sort("i")
+    items = []
+    for each g in names
+        items.Push({ kind: "genre", name: g, label: g + "  (" + counts[g].ToStr() + ")" })
+    end for
+    openList("Genres", items)
+end sub
+
+sub openUnwatched()
+    out = []
+    for each t in allTitles()
+        if t.watched <> true then out.Push(t)
+    end for
+    openList("Not watched yet", titleItems(out))
+end sub
+
+sub askSearch()
+    d = CreateObject("roSGNode", "StandardKeyboardDialog")
+    d.title = "Search"
+    d.message = ["A title, or a director's or actor's name."]
+    d.buttons = ["Search", "Cancel"]
+    d.observeField("buttonSelected", "onSearchEntered")
+    m.top.dialog = d
+end sub
+
+sub onSearchEntered()
+    d = m.top.dialog
+    q = LCase(dialogText(d).Trim())
+    pressed = d.buttonSelected
+    d.close = true
+    if pressed <> 0 or q = "" then return
+    out = []
+    for each t in allTitles()
+        hay = LCase(t.name) + " | " + LCase(joinNames("", t.directors) + joinNames("", t.creators) + joinNames("", t.cast))
+        if Instr(1, hay, q) > 0 then out.Push(t)
+    end for
+    openList("Search: " + q, titleItems(out))
+end sub
+
+' ---- Admin: watched marks and removing a title -----------------------------------
+
+sub setWatched(tid as String, value as Boolean, how as String)
+    t = m.titles[tid]
+    if t = invalid or not m.owner then return
+    t.watched = value
+    flag = "0"
+    if value then flag = "1"
+    callApi("watched", "", "onAdminDone", { t: tid, watched: flag, how: how })
+    buildRows()
+    if m.mode = "episodes" and m.openTitleId = tid
+        idx = m.epList.itemFocused
+        showTop()
+        m.epList.jumpToItem = idx
+    end if
+end sub
+
+sub onAdminDone(event as Object)
+    r = event.getData()
+    if r.code <> 200 then showMessage("Couldn't save", r.error)
+end sub
+
+sub confirmRemove()
     t = m.titles[m.openTitleId]
-    playVideo(t.videos[m.epList.itemSelected].id)
+    d = CreateObject("roSGNode", "StandardMessageDialog")
+    d.title = "Remove " + t.name + "?"
+    d.message = ["It disappears from the library here and on the website. Nothing is deleted from Dropbox, and you can restore it on the website's admin page."]
+    d.buttons = ["Remove", "Cancel"]
+    d.observeField("buttonSelected", "onRemoveChosen")
+    m.top.dialog = d
+end sub
+
+sub onRemoveChosen()
+    d = m.top.dialog
+    choice = d.buttonSelected
+    d.close = true
+    if choice <> 0 then return
+    callApi("hide", "", "onRemoved", { t: m.openTitleId })
+end sub
+
+sub onRemoved(event as Object)
+    r = event.getData()
+    if r.code <> 200
+        showMessage("Couldn't remove it", r.error)
+        return
+    end if
+    m.stack = []
+    m.episodes.visible = false
+    loadCatalogue()
+end sub
+
+sub showMessage(title as String, text as String)
+    d = CreateObject("roSGNode", "StandardMessageDialog")
+    d.title = title
+    d.message = [text]
+    d.buttons = ["OK"]
+    d.observeField("buttonSelected", "onMessageClosed")
+    m.top.dialog = d
+end sub
+
+sub onMessageClosed()
+    m.top.dialog.close = true
 end sub
 
 ' ---- Playing ---------------------------------------------------------------------------
@@ -415,6 +679,8 @@ sub onVideoState()
             m.mode = m.returnTo
             playVideoKeepingReturn(info.title.videos[nextIndex].id)
         else
+            ' The admin finishing a title's last video marks it watched, as on the website.
+            if m.owner and info.title.watched <> true then setWatched(info.title.id, true, "end")
             backFromVideo()
         end if
     else if state = "error"
@@ -444,10 +710,9 @@ sub backFromVideo()
     m.current = invalid
     buildRows()
     if m.returnTo = "episodes"
-        m.mode = "episodes"
-        fillEpisodes()
-        m.episodes.visible = true
-        m.epList.setFocus(true)
+        idx = m.epList.itemFocused
+        showTop()
+        m.epList.jumpToItem = idx
     else
         showHome()
     end if
@@ -462,17 +727,32 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             backFromVideo()
             return true
         else if m.mode = "episodes"
-            showHome()
+            if m.stack.Count() > 0 then m.stack.Pop()
+            showTop()
             return true
         end if
     else if key = "OK" and m.mode = "failed"
         loadCatalogue()
         return true
     else if key = "options" and (m.mode = "home" or m.mode = "episodes" or m.mode = "failed")
+        m.optionKeys = []
+        labels = []
+        if m.catalogue <> invalid
+            m.optionKeys.Append(["search", "genres"])
+            labels.Append(["Search", "Browse by genre"])
+            if m.owner
+                m.optionKeys.Push("unwatched")
+                labels.Push("Not watched yet")
+            end if
+        end if
+        m.optionKeys.Append(["reload", "signout", "cancel"])
+        labels.Append(["Reload the library", "Sign out", "Cancel"])
+        who = "family"
+        if m.owner then who = "admin"
         d = CreateObject("roSGNode", "StandardMessageDialog")
         d.title = "Video Library"
-        d.message = ["Signed in to " + m.global.server]
-        d.buttons = ["Reload the library", "Sign out", "Cancel"]
+        d.message = ["Signed in to " + m.global.server + " (" + who + ")"]
+        d.buttons = labels
         d.observeField("buttonSelected", "onOptions")
         m.top.dialog = d
         return true
@@ -482,13 +762,20 @@ end function
 
 sub onOptions()
     d = m.top.dialog
-    choice = d.buttonSelected
+    choice = m.optionKeys[d.buttonSelected]
     d.close = true
-    if choice = 0
+    if choice = "search"
+        askSearch()
+    else if choice = "genres"
+        openGenres()
+    else if choice = "unwatched"
+        openUnwatched()
+    else if choice = "reload"
+        m.stack = []
         m.rows.visible = false
         m.episodes.visible = false
         loadCatalogue()
-    else if choice = 1
+    else if choice = "signout"
         signOut()
     end if
 end sub

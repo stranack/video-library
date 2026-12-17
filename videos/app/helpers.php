@@ -121,10 +121,18 @@ function family_token(): string
     return family_password_usable() ? hash_hmac('sha256', 'videos-family-v1', (string) cfg('family_password')) : '';
 }
 
+/**
+ * Signed in as admin: in a browser (cookie), or a Roku channel that signed in
+ * with the admin password (its X-Video-Key header is then the owner token).
+ */
 function is_owner(): bool
 {
     $t = owner_token();
-    return $t !== '' && hash_equals($t, (string) ($_COOKIE['videos_owner'] ?? ''));
+    if ($t === '') {
+        return false;
+    }
+    return hash_equals($t, (string) ($_COOKIE['videos_owner'] ?? ''))
+        || hash_equals($t, (string) ($_SERVER['HTTP_X_VIDEO_KEY'] ?? ''));
 }
 
 /** Signed in with the family password (in a browser or the Roku channel), or as the owner. */

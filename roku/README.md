@@ -1,6 +1,6 @@
 # Video Library for Roku
 
-A private Roku channel for the video site. It signs in with the site's address and the family password, shows the same shelves (Continue watching, then Movies, TV and Documentaries), lists a show's episodes, and plays them, starting where you stopped and going on to the next episode. Like the website, it streams straight from Dropbox.
+A private Roku channel for the video site. It signs in with the site's address and the family password (or the admin password), shows the same shelves (Continue watching, then Movies, TV and Documentaries), lists a show's episodes, and plays them, starting where you stopped and going on to the next episode. Like the website, it streams straight from Dropbox.
 
 It's a private channel: you install it on your own Roku in developer mode ("sideloading"). It isn't in the Roku Channel Store, and nobody else can find it.
 
@@ -23,11 +23,16 @@ A Roku in developer mode holds one sideloaded channel at a time; installing anot
 
 ## Using it
 
-- **OK** on a poster opens a show's episodes, or plays a film.
-- **Back** leaves the player or the episode list.
-- **\*** (options) on the shelves: reload the library, or sign out.
+The channel follows the website, so it gets the same features.
+
+- **OK** on a poster opens the title's page: its year, description, genres, director and cast, and its videos (a film has one **Play** line). Picking a video plays it.
+- Below the videos, **More with …** lists every title with that person, as on the website's person pages.
+- **Back** goes back one step: from the player, a list or a title page.
+- **\*** (options): **Search** (titles, directors and actors), **Browse by genre**, **Reload the library**, **Sign out**.
 - Each Roku remembers its own place in each video, separately from the website.
 - Changing the family password on the site signs the Roku out; it asks for the new one.
+
+**Signed in with the admin password**, the Roku also does what the website's admin does: a title page has **Mark as watched / unwatched** and **Remove from library**, finishing a title's last video marks it watched, watched titles show a full bar under their poster, and options has **Not watched yet**. These are the same marks as on the website.
 
 ## Not tested on a Roku yet
 

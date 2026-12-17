@@ -157,6 +157,8 @@ The `roku/` folder holds a private Roku channel; [roku/README.md](roku/README.md
 | `POST api.php?action=login` with `password` | `{"key": "..."}` |
 | `GET api.php?action=catalogue` | sections, titles (with poster addresses) and their playable videos |
 | `GET api.php?action=stream&v=VIDEO_ID` | `{"url": "...", "expires_in": seconds}` |
+| `POST api.php?action=watched` with `t`, `watched` (admin key) | marks a title watched or not |
+| `POST api.php?action=hide` with `t` (admin key) | removes a title from the library |
 
 Send the key as an `X-Video-Key` header (or `key=` in the address). Subtitle addresses in the catalogue serve the original `.srt`, which is what Roku reads. Only videos that are already .mp4 (or another playable type) are listed, since the Roku can't play the rest either.
 
