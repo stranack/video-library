@@ -119,6 +119,7 @@ page_top($t ? 'Details: ' . $t['name'] : 'Details and cover art', ['class' => 'a
 ?>
     <p class="kicker"><a href="art.php">All titles</a> · <a href="<?= h(link_to('title.php', ['t' => $t['id']])) ?>">Back to the title</a></p>
     <h1><?= h($t['name']) ?></h1>
+    <?php if (!empty($t['orig_name']) && $t['orig_name'] !== $t['name']): ?><p class="hint">Dropbox folder name: <?= h($t['orig_name']) ?></p><?php endif; ?>
     <div class="panel art-current">
       <?= art_thumb($t) ?>
       <div>
@@ -211,7 +212,7 @@ page_top($t ? 'Details: ' . $t['name'] : 'Details and cover art', ['class' => 'a
       <li>
         <?= art_thumb($title) ?>
         <div class="info">
-          <a href="<?= h(link_to('art.php', ['t' => $title['id']])) ?>"><?= h($title['name']) ?></a>
+          <a href="<?= h(link_to('art.php', ['t' => $title['id']])) ?>"><?= h($title['name']) ?></a><?php if (!empty($title['orig_name']) && $title['orig_name'] !== $title['name']): ?> <span class="hint">(folder: <?= h($title['orig_name']) ?>)</span><?php endif; ?>
           <div class="hint"><?= h(section_label($title['section'])) ?> · <?= h(art_source_text($e)) ?><?= $fromDropbox ? ' · picture from Dropbox' : '' ?><?php if ($e && ($e['status'] ?? '') === 'found'): ?> · <?= ($e['summary'] ?? '') !== '' ? 'description' : 'no description' ?>, <?= !empty($e['genres']) ? h(implode(', ', $e['genres'])) : 'no genres' ?><?php endif; ?><?php if (!empty($e['error'])): ?> · <span class="err">failed: <?= h($e['error']) ?></span><?php endif; ?></div>
         </div>
       </li>

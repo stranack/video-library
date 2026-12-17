@@ -316,15 +316,15 @@ function art_query(array $t): string
 }
 
 /**
- * A match you pick by hand on the review page also renames the title on the
- * site (the Dropbox folder keeps its name). Applied when the catalogue is
+ * A title takes its match's name, whether matched automatically or picked by
+ * hand on the review page (the Dropbox folder keeps its own name). Applied when the catalogue is
  * opened, so search, sorting and the Roku all see the chosen name.
  */
 function apply_chosen_names(array $d): array
 {
     $changed = false;
     foreach (art_entries() as $tid => $e) {
-        if (empty($e['pinned']) || ($e['status'] ?? '') !== 'found' || trim((string) ($e['name'] ?? '')) === '' || !isset($d['titles'][$tid])) {
+        if (($e['status'] ?? '') !== 'found' || trim((string) ($e['name'] ?? '')) === '' || !isset($d['titles'][$tid])) {
             continue;
         }
         $t = &$d['titles'][$tid];
