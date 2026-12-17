@@ -123,12 +123,13 @@ page_top('Admin', ['nav' => $signedIn, 'class' => 'admin']);
             $artFound = array_filter($artAll, fn($e) => ($e['status'] ?? '') === 'found');
             $withDesc = count(array_filter($artFound, fn($e) => ($e['summary'] ?? '') !== ''));
             $withGenres = count(array_filter($artFound, fn($e) => !empty($e['genres'])));
+            $withPeople = count(array_filter($artFound, fn($e) => !empty($e['cast']) || !empty($e['directors']) || !empty($e['creators'])));
             $noDetails = count(array_filter($artFound, fn($e) => ($e['meta_v'] ?? 0) < META_VERSION));
             $artNone = count(array_filter($artAll, fn($e) => in_array($e['status'] ?? '', ['none', 'off'], true)));
             $artErr = array_filter($artAll, fn($e) => !empty($e['error']));
         ?>
         <div><dt>Details and cover art</dt><dd>
-          <?= number_format(count($artFound)) ?> titles matched: <?= $withDesc ?> with a description, <?= $withGenres ?> with genres<?php if ($noDetails): ?>, <?= $noDetails ?> waiting for details<?php endif; ?>.
+          <?= number_format(count($artFound)) ?> titles matched: <?= $withDesc ?> with a description, <?= $withGenres ?> with genres, <?= $withPeople ?> with director or cast<?php if ($noDetails): ?>, <?= $noDetails ?> waiting for details<?php endif; ?>.
           <?php if ($artNone): ?><?= $artNone ?> with no match.<?php endif; ?>
           <?php if (!empty($state['art_pending'])): ?><?= (int) $state['art_pending'] ?> still to look up.<?php endif; ?>
           TVmaze is on<?= tmdb_enabled() ? ', TMDB is on' : '; TMDB is off until you add <code>tmdb_token</code> to config.php' ?>.
