@@ -51,7 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $t) {
                         $choice['link'] = '';
                     }
                     if (art_apply($t, $choice, true, art_query($t))) {
-                        $notice = 'Saved, with its description and genres. It stays until you change it here.';
+                        header('Location: ' . link_to('art.php', ['t' => $t['id'], 'saved' => 1]));
+                        exit;
                     } else {
                         $error = 'That picture couldn’t be downloaded. Try another one.';
                     }
@@ -75,6 +76,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $t) {
 }
 
 $entries = art_entries(true);
+if (!empty($_GET['saved']) && $t && !$notice && !$error) {
+    $notice = 'Saved. The title now shows as “' . $t['name'] . '”, with this match’s description and genres. It stays until you change it here.';
+}
 
 function art_source_text(?array $e): string
 {

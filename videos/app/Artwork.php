@@ -310,8 +310,39 @@ function art_kind(array $t): string
 /** The text searched for a title: its name without a trailing "(Disc 1)" or similar. */
 function art_query(array $t): string
 {
-    $q = preg_replace('/\s*[\[(][^\])]*[\])]\s*$/u', '', (string) $t['name']);
-    return trim((string) $q) !== '' ? trim((string) $q) : (string) $t['name'];
+    $name = (string) ($t['orig_name'] ?? $t['name']); // the name from Dropbox, not a chosen one
+    $q = preg_replace('/\s*[\[(][^\])]*[\])]\s*$/u', '', $name);
+    return trim((string) $q) !== '' ? trim((string) $q) : $name;
+}
+
+/**
+ * A match you pick by hand on the review page also renames the title on the
+ * site (the Dropbox folder keeps its name). Applied when the catalogue is
+ * opened, so search, sorting and the Roku all see the chosen name.
+ */
+function apply_chosen_names(array $d): array
+{
+    $changed = false;
+    foreach (art_entries() as $tid => $e) {
+        if (empty($e['pinned']) || ($e['status'] ?? '') !== 'found' || trim((string) ($e['name'] ?? '')) === '' || !isset($d['titles'][$tid])) {
+            continue;
+        }
+        $t = &$d['titles'][$tid];
+        $t['orig_name'] = $t['name'];
+        $t['name'] = trim((string) $e['name']);
+        $t['sort'] = natural_key($t['name']);
+        if (!empty($e['year'])) {
+            $t['year'] = (int) $e['year'];
+        }
+        unset($t);
+        $changed = true;
+    }
+    if ($changed) {
+        foreach ($d['sections'] as $key => $sec) {
+            usort($d['sections'][$key]['titles'], fn($a, $b) => strnatcasecmp($d['titles'][$a]['sort'], $d['titles'][$b]['sort']));
+        }
+    }
+    return $d;
 }
 
 /** Download a chosen picture and save it for the title. */

@@ -399,7 +399,7 @@ final class Library
             if (!is_array($d) || !isset($d['titles'])) {
                 return null;
             }
-            self::$instance = new Library($d);
+            self::$instance = new Library(apply_chosen_names($d));
         }
         return self::$instance;
     }
