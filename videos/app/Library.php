@@ -348,6 +348,24 @@ function build_title(string $section, string $root, ?string $folder, array $file
 }
 
 /**
+ * Was this picture made by tools/convert_videos.py, a frame grabbed from the
+ * video rather than real cover art? The script names them still.jpg (or
+ * <video name>.still.jpg); before 2026-12-18 it named them poster.jpg (or
+ * <video name>.jpg), and those first ones were all made from 2026-12-16 on.
+ * Found cover art is shown in place of a still.
+ */
+function is_video_still(array $img, ?string $stem): bool
+{
+    $inner = mb_strtolower((string) $img['inner']);
+    $name = pathinfo($inner, PATHINFO_FILENAME);
+    if ($name === 'still' || str_ends_with($name, '.still')) {
+        return true;
+    }
+    $scriptName = $stem === null ? $inner === 'poster.jpg' : $inner === mb_strtolower($stem) . '.jpg';
+    return $scriptName && (string) ($img['modified'] ?? '') >= '2026-12-16';
+}
+
+/**
  * The best picture to use as a title's poster: poster.jpg, folder.jpg or
  * a cover, nearest the top of the folder. For a loose video, only an image
  * with the same name counts.
@@ -361,7 +379,7 @@ function pick_poster(array $images, callable $full, ?string $stem): ?array
             continue;
         }
         $name = mb_strtolower(pathinfo($img['inner'], PATHINFO_FILENAME));
-        if ($stem !== null && $name !== mb_strtolower($stem)) {
+        if ($stem !== null && $name !== mb_strtolower($stem) && $name !== mb_strtolower($stem) . '.still') {
             continue;
         }
         $score = -10 * substr_count($img['inner'], '/');
@@ -374,9 +392,12 @@ function pick_poster(array $images, callable $full, ?string $stem): ?array
         if (preg_match('/back|full|inside|disc|cd\d|label/', $name)) {
             $score -= 25;
         }
+        if (is_video_still($img, $stem)) {
+            $score -= 1000; // a frame from the video only when there's no other picture
+        }
         if ($score > $bestScore) {
             $bestScore = $score;
-            $best = ['path' => $full($img), 'rev' => (string) $img['rev']];
+            $best = ['path' => $full($img), 'rev' => (string) $img['rev'], 'still' => is_video_still($img, $stem)];
         }
     }
     return $best;

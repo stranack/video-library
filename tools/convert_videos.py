@@ -17,8 +17,10 @@ the new file, and the next sync of the site plays it in place of the
 original. Files that already have an .mp4 beside them are skipped, so you
 can stop the script and run it again later; it carries on where it left off.
 
-It also makes a poster.jpg for each show or film folder that has no picture
-in it yet, from a frame a little way into the first video.
+It also makes a still.jpg for each show or film folder that has no picture
+in it yet (or <video name>.still.jpg beside a loose video), from a frame a
+little way into the first video. The site shows real cover art from TVmaze or
+TMDB in preference to these stills; they're only used when nothing is found.
 
 The originals are kept unless you add --delete-originals. They're then
 deleted only after the new file has been checked, and Dropbox keeps deleted
@@ -41,7 +43,7 @@ Mac, `brew install ffmpeg`; on Windows, `winget install Gyan.FFmpeg`).
 Options:
     --dry-run            list what would be done, change nothing
     --delete-originals   delete each original once its .mp4 checks out
-    --no-posters         don't make poster.jpg files
+    --no-posters         don't make still.jpg files
     --quality N          x264 quality, 18 (better, bigger) to 26 (smaller); default 21
     --only TEXT          only titles whose folder or file name contains TEXT,
                          for example --only "Shakespeare" to try one show first
@@ -227,10 +229,10 @@ def find_poster_jobs(root):
                 continue
             videos = sorted((p for p in files if p.suffix.lower() in PLAYABLE_EXTS | CONVERT_EXTS), key=lambda p: str(p).lower())
             if videos:
-                out.append((videos[0], entry / 'poster.jpg'))
+                out.append((videos[0], entry / 'still.jpg'))
         elif entry.suffix.lower() in PLAYABLE_EXTS | CONVERT_EXTS:
-            if not any(entry.with_suffix(e).exists() for e in IMAGE_EXTS):
-                out.append((entry, entry.with_suffix('.jpg')))
+            if not any(entry.with_suffix(e).exists() or entry.with_suffix('.still' + e).exists() for e in IMAGE_EXTS):
+                out.append((entry, entry.with_suffix('.still.jpg')))
     return out
 
 

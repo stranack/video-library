@@ -220,16 +220,17 @@ function dropbox_web_url(string $path, bool $preview = false): string
 
 function poster_url(array $t): ?string
 {
-    // A picture in the Dropbox folder comes first...
-    if (!empty($t['poster']) && is_file(poster_file($t['id']))) {
-        return 'poster.php?t=' . rawurlencode($t['id']) . '&v=' . substr(md5($t['poster']['rev']), 0, 8);
-    }
-    // ...then cover art looked up on TVmaze or TMDB.
+    $dropbox = !empty($t['poster']) && is_file(poster_file($t['id']))
+        ? 'poster.php?t=' . rawurlencode($t['id']) . '&v=' . substr(md5($t['poster']['rev']), 0, 8) : null;
     $e = art_entries()[$t['id']] ?? null;
-    if ($e && ($e['status'] ?? '') === 'found' && is_file(art_image_file($t['id']))) {
-        return 'poster.php?t=' . rawurlencode($t['id']) . '&a=1&v=' . substr(md5((string) $e['img']), 0, 8);
+    $art = $e && ($e['status'] ?? '') === 'found' && is_file(art_image_file($t['id']))
+        ? 'poster.php?t=' . rawurlencode($t['id']) . '&a=1&v=' . substr(md5((string) $e['img']), 0, 8) : null;
+    // A real picture in the Dropbox folder comes first, then cover art from
+    // TVmaze or TMDB, and a frame grabbed from the video only as a last resort.
+    if ($dropbox && empty($t['poster']['still'])) {
+        return $dropbox;
     }
-    return null;
+    return $art ?? $dropbox;
 }
 
 /** The poster, or a plain coloured card with the name when there isn't one. */

@@ -123,7 +123,7 @@ page_top($t ? 'Details: ' . $t['name'] : 'Details and cover art', ['class' => 'a
 
 <?php if ($t):
     $e = $entries[$t['id']] ?? null;
-    $fromDropbox = !empty($t['poster']) && is_file(poster_file($t['id']));
+    $fromDropbox = !empty($t['poster']) && empty($t['poster']['still']) && is_file(poster_file($t['id']));
     $q = trim((string) ($_GET['q'] ?? '')) ?: art_query($t);
     $year = isset($_GET['q']) ? (preg_match('/^\d{4}$/', (string) ($_GET['y'] ?? '')) ? (int) $_GET['y'] : null) : ($t['year'] ?? null);
     $results = [];
@@ -201,7 +201,7 @@ page_top($t ? 'Details: ' . $t['name'] : 'Details and cover art', ['class' => 'a
     $rows = [];
     foreach ($lib->data['titles'] as $title) {
         $e = $entries[$title['id']] ?? null;
-        $fromDropbox = !empty($title['poster']);
+        $fromDropbox = !empty($title['poster']) && empty($title['poster']['still']);
         $hasArt = $e && ($e['status'] ?? '') === 'found';
         $keep = match ($filter) {
             'auto'  => $hasArt && empty($e['pinned']),

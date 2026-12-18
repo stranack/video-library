@@ -40,7 +40,7 @@ Documentaries/
 
 - **Episodes**: every video inside a title's folder, at any depth. `S2E7`, `2x07`, `s25e03p01` (part 1) or `Episode 7` in the file name give the season and episode; the show's name and things like `720p HDTV XviD` are dropped from what's shown.
 - **Groups**: without season numbers, subfolders (`Disc 1`, `Extras`) become groups. A number at the start of a folder name sets the order and isn't shown: `07 - Sylvester McCoy` appears as **Sylvester McCoy**.
-- **Posters**: an image in the title's folder. `poster`, `folder`, `front` or `cover` in the name wins; `back` and `full` lose. Images over 20 MB are skipped, because Dropbox won't make thumbnails of them. The conversion script makes a `poster.jpg` for titles that have none.
+- **Posters**: an image in the title's folder. `poster`, `folder`, `front` or `cover` in the name wins; `back` and `full` lose. Images over 20 MB are skipped, because Dropbox won't make thumbnails of them. The conversion script makes a `still.jpg` (a frame from the video) for titles that have none; cover art from TVmaze/TMDB is shown in preference to a still.
 - Hidden folders (`.AppleDouble` and others starting with a dot) are ignored.
 
 Renaming or moving files in Dropbox changes the site at the next sync. Where you've watched up to is tied to the file, so a renamed episode starts again from the beginning.
@@ -56,7 +56,7 @@ python3 tools/convert_videos.py ~/Dropbox/TV ~/Dropbox/Documentaries ~/Dropbox/M
 python3 tools/convert_videos.py ~/Dropbox/TV ~/Dropbox/Documentaries ~/Dropbox/Movies
 ```
 
-`--dry-run` lists what it would do. Without it, it writes an .mp4 (H.264 picture, AAC sound) beside each original, with the same name, and a `poster.jpg` for titles that have no picture. Dropbox uploads them, and at the next sync the site plays the .mp4 in place of the original. Files that already have an .mp4 beside them are skipped, so you can stop it (Ctrl+C) and run it again later.
+`--dry-run` lists what it would do. Without it, it writes an .mp4 (H.264 picture, AAC sound) beside each original, with the same name, and a `still.jpg` for titles that have no picture. Dropbox uploads them, and at the next sync the site plays the .mp4 in place of the original. Files that already have an .mp4 beside them are skipped, so you can stop it (Ctrl+C) and run it again later.
 
 - It needs [ffmpeg](https://ffmpeg.org) (on a Mac: `brew install ffmpeg`) and Python 3.
 - Files whose picture is already H.264 (common in .mkv) are copied, which takes seconds. Older .avi files (DivX/Xvid) and DVDs are re-encoded, which takes much longer; how long depends on your computer, so try one show first. Interlaced DVD video is de-interlaced.
@@ -129,7 +129,7 @@ If you can't use cron, set a random `cron_key` in `config.php` and point a web c
 
 ## Descriptions, genres and cover art
 
-Each sync looks every title up and keeps a close match. The match gives the title its description and genres, and episode summaries where the TV listings have them. It also gives cover art, but a picture in the title's Dropbox folder (`poster.jpg`, `folder.jpg`, `cover.jpg` and so on) always comes first.
+Each sync looks every title up and keeps a close match. The match gives the title its description and genres, and episode summaries where the TV listings have them. It also gives cover art, but a picture in the title's Dropbox folder (`poster.jpg`, `folder.jpg`, `cover.jpg` and so on) always comes first, except a frame the conversion script grabbed from the video (`still.jpg`, or the `poster.jpg` files it made before 18 December 2026): found cover art is shown in place of those.
 
 Episodes are matched by name, since DVD numbering often differs from the TV listings; a file named only by number ("S01E03") is matched by season and episode, and then also takes the episode's real name.
 

@@ -194,7 +194,7 @@ final class Sync
 }
 
 /** Bump when build_library() changes what it stores, so the next sync rebuilds. */
-const LIBRARY_FORMAT = 2;
+const LIBRARY_FORMAT = 3; // 3: posters say whether they are video stills
 
 function poster_file(string $tid): string
 {
